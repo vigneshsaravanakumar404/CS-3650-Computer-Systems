@@ -26,27 +26,64 @@ main:
   xorb %al, %al
   call scanf
 
-  movb op, ??? # TODO: load the operation for comparisons
-  movq a, ???  # TODO: and the LHS
+  movb op, %dl
+  movq a, %rax
+  movq b, %rcx
 
-  # TODO: Analyze operation and execute
+  cmpb $'+', %dl
+  je add_op
+  cmpb $'-', %dl
+  je sub_op
+  cmpb $'*', %dl
+  je mul_op
+  cmpb $'/', %dl
+  je div_op
+  jmp unknown_op
 
-  # TODO: Print result
+add_op:
+  addq %rcx, %rax
+  jmp print_result
 
-  # TODO: Print error if operation cannot be (safely) performed
+sub_op:
+  subq %rcx, %rax
+  jmp print_result
 
-  # if (op_char == '+') {
-  #   ...
-  # }
-  # else if (op_char == '-') {
-  #  ...
-  # }
-  # ...
-  # else {
-  #   // print error
-  #   // return 1 from main
-  # }
+mul_op:
+  imulq %rcx, %rax
+  jmp print_result
 
+div_op:
+  cmpq $0, %rcx
+  je div_by_zero
+  cqto
+  idivq %rcx
+  jmp print_result
+
+print_result:
+  movq $output_fmt, %rdi
+  movq %rax, %rsi
+  xorb %al, %al
+  call printf
+
+  movq $0, %rax
+  jmp done
+
+unknown_op:
+  movq $unknown_msg, %rdi
+  xorb %al, %al
+  call printf
+
+  movq $1, %rax
+  jmp done
+
+div_by_zero:
+  movq $div_zero_msg, %rdi
+  xorb %al, %al
+  call printf
+
+  movq $1, %rax
+
+done:
   # Function epilogue
   leave
   ret
@@ -58,7 +95,12 @@ main:
 output_fmt: 
   .asciz "%ld\n"
 scanf_fmt: 
-  .asciz "%ld %c %ld"  # TODO: modify as needed
+  .asciz "%ld %c %ld"
+
+unknown_msg:
+  .asciz "Unknown operation\n"
+div_zero_msg:
+  .asciz "Division by zero\n"
 
 # "Slots" for scanf
 a:  .quad 0
