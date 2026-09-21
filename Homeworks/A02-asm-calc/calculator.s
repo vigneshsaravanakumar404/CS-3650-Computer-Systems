@@ -26,10 +26,12 @@ main:
   xorb %al, %al
   call scanf
 
+  # Load the operation and both operands
   movb op, %dl
   movq a, %rax
   movq b, %rcx
 
+  # Jump to the matching operation, or fail if it is not one we know
   cmpb $'+', %dl
   je add_op
   cmpb $'-', %dl
@@ -40,34 +42,40 @@ main:
   je div_op
   jmp unknown_op
 
+# Add the right-hand side to the left-hand side
 add_op:
   addq %rcx, %rax
   jmp print_result
 
+# Subtract the right-hand side from the left-hand side
 sub_op:
   subq %rcx, %rax
   jmp print_result
 
+# Multiply the two sides
 mul_op:
   imulq %rcx, %rax
   jmp print_result
 
+# Divide, but only after ruling out a zero divisor
 div_op:
   cmpq $0, %rcx
   je div_by_zero
-  cqto
+  cqto              # sign-extend %rax into %rdx:%rax, which idivq divides
   idivq %rcx
   jmp print_result
 
+# Print the result and return 0
 print_result:
   movq $output_fmt, %rdi
-  movq %rax, %rsi
+  movq %rax, %rsi   # copy the result out before clearing %al, its low byte
   xorb %al, %al
   call printf
 
   movq $0, %rax
   jmp done
 
+# Print an error and return 1
 unknown_op:
   movq $unknown_msg, %rdi
   xorb %al, %al
