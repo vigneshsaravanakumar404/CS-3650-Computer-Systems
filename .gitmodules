@@ -4,3 +4,6 @@
 [submodule "Labs/fa26-e1-x86-64"]
 	path = Labs/fa26-e1-x86-64
 	url = https://github.com/Khoury-CS3650/fa26-e1-x86-64-vigneshsaravanakumar404
+[submodule "Labs/fa26-e2-gdb"]
+	path = Labs/fa26-e2-gdb
+	url = https://github.com/Khoury-CS3650/fa26-e2-gdb-vigneshsaravanakumar404
