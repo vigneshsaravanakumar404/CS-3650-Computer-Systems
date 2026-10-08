@@ -20,6 +20,13 @@
 | **Programming Language**    | C, x86-64 Assembly |
 | **Development Environment** | Linux, GCC, Make |
 
+## ⏰ Late Days
+
+| Assignment                       | Late Days Used |
+| :------------------------------- | :------------- |
+| Exercise 3 - C Data Structures   | 1 |
+| **Total**                        | **1** |
+
 ## 🏛️ Repository Structure
 
 ```
