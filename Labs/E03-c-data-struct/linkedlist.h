@@ -1,8 +1,10 @@
 #ifndef _LINKEDLIST_H
 #define _LINKEDLIST_H
 
-// TODO: Insert your node type definition here
-typedef /* ... */  node_t;
+typedef struct node {
+  int data;
+  struct node *next;
+} node_t;
 
 /** Prepend an item to the front of the given list */
 node_t *cons(int data, node_t *list);
