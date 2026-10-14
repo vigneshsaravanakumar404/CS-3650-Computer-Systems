@@ -38,6 +38,18 @@ class ShellTests(ShellTestCase):
                 sh("echo 'foo \"Lorem ipsum dolor sit amet\" < bar \"consectetur (adipiscing; >elit\"' | ./tokenize"), 
                 "foo\nLorem ipsum dolor sit amet\n<\nbar\nconsectetur (adipiscing; >elit")
 
+    def test07(self):
+        """Special characters split words without spaces"""
+        self.assertEqual(sh("echo 'ls>out.txt|wc' | ./tokenize"), "ls\n>\nout.txt\n|\nwc")
+
+    def test08(self):
+        """Tabs separate tokens"""
+        self.assertEqual(sh("printf 'a\\tb\\n' | ./tokenize"), "a\nb")
+
+    def test09(self):
+        """An unterminated string runs to the end of the line"""
+        self.assertEqual(sh("echo 'a \"b c' | ./tokenize"), "a\nb c")
+
 
 
 if __name__ == '__main__':

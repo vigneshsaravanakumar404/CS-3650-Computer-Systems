@@ -25,7 +25,7 @@ clean:
 	rm -rf tests/__pycache__
 	rm -f tokenize
 
-tokenize: tokenize.o tokens.o
+tokenize: tokenize.o tokens.o ../vector/vect.o
 	$(CC) $(CFLAGS) -o $@ $^
 
 %.o: %.c

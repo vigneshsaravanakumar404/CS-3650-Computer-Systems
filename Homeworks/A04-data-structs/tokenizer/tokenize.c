@@ -10,8 +10,13 @@ int main(int argc, char **argv) {
 
   if (fgets(buffer, BUFFER_SIZE, stdin) != NULL) {
     vect_t *tokens = tokenize(buffer);
-  }
 
-  /* TODO: Print all the tokens, one item per line */
+    /* Print all the tokens, one item per line */
+    for (unsigned int i = 0; i < vect_size(tokens); i++) {
+      printf("%s\n", vect_get(tokens, i));
+    }
+
+    vect_delete(tokens);
+  }
 
 }

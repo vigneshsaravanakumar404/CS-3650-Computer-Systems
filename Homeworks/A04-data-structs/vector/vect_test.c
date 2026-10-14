@@ -148,6 +148,52 @@ MunitResult test_delete_and_create(const MunitParameter params[], void *data) {
   return MUNIT_OK;
 }
 
+MunitResult test_growth(const MunitParameter params[], void *data) {
+  vect_t *v1 = data;
+
+  vect_add(v1, "a");
+  vect_add(v1, "b");
+  vect_add(v1, "c");
+  vect_add(v1, "d");
+  vect_add(v1, "e");
+
+  munit_assert_uint(vect_current_capacity(v1), ==, 8);
+  munit_assert_uint(vect_size(v1), ==, 5);
+  munit_assert_string_equal(vect_get(v1, 0), "a");
+  munit_assert_string_equal(vect_get(v1, 4), "e");
+
+  return MUNIT_OK;
+}
+
+MunitResult test_add_copies(const MunitParameter params[], void *data) {
+  vect_t *v1 = data;
+  char buf[] = "hello";
+
+  vect_add(v1, buf);
+  buf[0] = 'J';
+
+  munit_assert_string_equal(vect_get(v1, 0), "hello");
+  munit_assert_ptr_not_equal(vect_get(v1, 0), buf);
+
+  return MUNIT_OK;
+}
+
+MunitResult test_remove_all(const MunitParameter params[], void *data) {
+  vect_t *v1 = data;
+
+  vect_add(v1, "hello");
+  vect_add(v1, "world");
+  vect_remove_last(v1);
+  vect_remove_last(v1);
+  munit_assert_uint(vect_size(v1), ==, 0);
+
+  vect_add(v1, "again");
+  munit_assert_uint(vect_size(v1), ==, 1);
+  munit_assert_string_equal(vect_get(v1, 0), "again");
+
+  return MUNIT_OK;
+}
+
 // Adds 'count' items to v, checks them, modifies them, and cleans up
 void stress_helper(vect_t *v, unsigned int count) {
   char buf[128];
@@ -234,6 +280,9 @@ MunitTest tests_basic[] = {
   VECTOR_FIXTURE("/get", test_vect_get, NULL),
   VECTOR_FIXTURE("/get_copy", test_vect_get_copy, NULL),
   { "/delete and create", test_delete_and_create, vector_setup, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+  VECTOR_FIXTURE("/growth", test_growth, NULL),
+  VECTOR_FIXTURE("/add copies", test_add_copies, NULL),
+  VECTOR_FIXTURE("/remove all", test_remove_all, NULL),
   MUNIT_TESTS_END
 };
 
