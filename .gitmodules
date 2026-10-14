@@ -7,6 +7,12 @@
 [submodule "Labs/fa26-e2-gdb"]
 	path = Labs/fa26-e2-gdb
 	url = https://github.com/Khoury-CS3650/fa26-e2-gdb-vigneshsaravanakumar404
+[submodule "Homeworks/fa26-a3-asm-fcns"]
+	path = Homeworks/fa26-a3-asm-fcns
+	url = https://github.com/Khoury-CS3650/fa26-a3-asm-fcns-vigneshsaravanakumar404
 [submodule "Labs/fa26-e3-c-data-struct"]
 	path = Labs/fa26-e3-c-data-struct
 	url = https://github.com/Khoury-CS3650/fa26-e3-c-data-struct-vigneshsaravanakumar404
+[submodule "Homeworks/fa26-a4-data-structs"]
+	path = Homeworks/fa26-a4-data-structs
+	url = https://github.com/Khoury-CS3650/fa26-a4-data-structs-vigneshsaravanakumar404
