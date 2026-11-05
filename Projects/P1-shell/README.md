@@ -14,3 +14,4 @@ The [Makefile](Makefile) contains the following targets:
 ## Team
 
 - Vignesh Saravanakumar
+- Brandon Zau
