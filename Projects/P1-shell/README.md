@@ -10,3 +10,7 @@ The [Makefile](Makefile) contains the following targets:
 - `make test` - compile and run all the tests
 - `make clean` - perform a minimal clean-up of the source tree
 
+
+## Team
+
+- Vignesh Saravanakumar
