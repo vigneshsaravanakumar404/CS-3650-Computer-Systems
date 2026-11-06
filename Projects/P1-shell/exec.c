@@ -7,17 +7,29 @@
 
 #include "exec.h"
 
-// Apply any "> file" in argv to this process, and cut it out of argv.
+// Open path with the given flags and use it as file descriptor target.
+void redirect(char *path, int flags, int target) {
+  int fd = open(path, flags, 0644);
+  if (fd < 0) {
+    printf("%s: cannot open file\n", path);
+    exit(1);
+  }
+  dup2(fd, target);
+  close(fd);
+}
+
+// Apply any "< file" and "> file" in argv to this process, and cut them
+// out of argv.
 void set_up_redirection(char **argv) {
   for (int i = 0; argv[i] != NULL; i++) {
-    if (strcmp(argv[i], ">") == 0) {
-      // create the file, or empty it if it already exists
-      int fd = open(argv[i + 1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
-      dup2(fd, STDOUT_FILENO);
-      close(fd);
+    if (strcmp(argv[i], "<") == 0) {
+      redirect(argv[i + 1], O_RDONLY, STDIN_FILENO);
       // the command's own arguments end here
       argv[i] = NULL;
-      return;
+    } else if (strcmp(argv[i], ">") == 0) {
+      // create the file, or empty it if it already exists
+      redirect(argv[i + 1], O_WRONLY | O_CREAT | O_TRUNC, STDOUT_FILENO);
+      argv[i] = NULL;
     }
   }
 }
