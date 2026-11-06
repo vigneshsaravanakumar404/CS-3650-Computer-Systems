@@ -70,19 +70,38 @@ int process_line(const char *line) {
   return keep_going;
 }
 
+// Is this line just the prev command?
+int is_prev(const char *line) {
+  vect_t *tokens = tokenize(line);
+  int result = vect_size(tokens) == 1 && strcmp(vect_get(tokens, 0), "prev") == 0;
+  vect_delete(tokens);
+  return result;
+}
+
 // Read and run commands until the user types exit or input ends.
 int main(int argc, char **argv) {
   // room for the newline and the terminating '\0'
   char line[MAX_LINE + 2];
+  // the last command line, which prev runs again
+  char prev_line[MAX_LINE + 2];
+  prev_line[0] = '\0';
+  int keep_going = 1;
 
   printf("Welcome to mini-shell.\n");
-  while (1) {
+  while (keep_going) {
     printf("shell $ ");
     if (fgets(line, MAX_LINE + 2, stdin) == NULL) {
       break;
     }
-    if (!process_line(line)) {
-      break;
+    line[strcspn(line, "\n")] = '\0';
+
+    if (is_prev(line)) {
+      // prev does not become the new previous line
+      printf("%s\n", prev_line);
+      keep_going = process_line(prev_line);
+    } else {
+      keep_going = process_line(line);
+      strcpy(prev_line, line);
     }
   }
   printf("Bye bye.\n");
