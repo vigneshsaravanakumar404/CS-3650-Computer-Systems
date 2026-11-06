@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "exec.h"
 #include "tokens.h"
@@ -8,7 +9,25 @@
 // The longest command line the shell accepts, not counting the newline.
 const int MAX_LINE = 255;
 
-// Run one NULL-terminated command. Returns 0 if the shell should exit.
+// Built-in cd: change the shell's working directory to argv[1].
+void change_directory(char **argv) {
+  if (argv[1] == NULL || chdir(argv[1]) != 0) {
+    printf("cd: cannot change directory\n");
+  }
+}
+
+// Built-in help: explain the built-in commands.
+void print_help() {
+  printf("Built-in commands:\n");
+  printf("  exit           exit the shell\n");
+  printf("  cd <path>      change the current directory to path\n");
+  printf("  source <file>  run each line of file as a command\n");
+  printf("  prev           print and run the previous command line again\n");
+  printf("  help           show this message\n");
+}
+
+// Run one NULL-terminated command. Built-ins run in the shell itself.
+// Returns 0 if the shell should exit.
 int run_one(char **argv) {
   if (argv[0] == NULL) {
     return 1;
@@ -16,7 +35,13 @@ int run_one(char **argv) {
   if (strcmp(argv[0], "exit") == 0) {
     return 0;
   }
-  run_command(argv);
+  if (strcmp(argv[0], "cd") == 0) {
+    change_directory(argv);
+  } else if (strcmp(argv[0], "help") == 0) {
+    print_help();
+  } else {
+    run_command(argv);
+  }
   return 1;
 }
 
