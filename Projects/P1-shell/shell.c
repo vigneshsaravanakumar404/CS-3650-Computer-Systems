@@ -7,7 +7,9 @@
 #include "vect.h"
 
 // The longest command line the shell accepts, not counting the newline.
-const int MAX_LINE = 255;
+#define MAX_LINE 255
+
+int process_line(const char *line);
 
 // Built-in cd: change the shell's working directory to argv[1].
 void change_directory(char **argv) {
@@ -26,6 +28,32 @@ void print_help() {
   printf("  help           show this message\n");
 }
 
+// Built-in source: run each line of the named file as a command line.
+// Returns 0 if the shell should exit.
+int run_source(char **argv) {
+  if (argv[1] == NULL) {
+    printf("source: expected a file name\n");
+    return 1;
+  }
+
+  FILE *file = fopen(argv[1], "r");
+  if (file == NULL) {
+    printf("%s: cannot open file\n", argv[1]);
+    return 1;
+  }
+
+  char line[MAX_LINE + 2];
+  int keep_going = 1;
+
+  while (keep_going && fgets(line, MAX_LINE + 2, file) != NULL) {
+    line[strcspn(line, "\n")] = '\0';
+    keep_going = process_line(line);
+  }
+
+  fclose(file);
+  return keep_going;
+}
+
 // Run one NULL-terminated command. Built-ins run in the shell itself.
 // Returns 0 if the shell should exit.
 int run_one(char **argv) {
@@ -39,9 +67,49 @@ int run_one(char **argv) {
     change_directory(argv);
   } else if (strcmp(argv[0], "help") == 0) {
     print_help();
+  } else if (strcmp(argv[0], "source") == 0) {
+    return run_source(argv);
   } else {
     run_command(argv);
   }
+  return 1;
+}
+
+// Run the tokens in toks[start .. end) as one pipeline, split on "|".
+// Returns 0 if the shell should exit.
+int run_segment(char **toks, int start, int end) {
+  int len = end - start;
+  // a private copy, so cutting the "|" tokens cannot disturb the caller
+  char *argv[len + 1];
+  char **stages[len / 2 + 1];
+  int n_stages = 0;
+  int from = 0;
+
+  for (int i = 0; i < len; i++) {
+    argv[i] = toks[start + i];
+  }
+  argv[len] = NULL;
+
+  for (int i = 0; i <= len; i++) {
+    if (i == len || strcmp(argv[i], "|") == 0) {
+      if (i == from) {
+        printf("syntax error near '|'\n");
+        return 1;
+      }
+      stages[n_stages] = &argv[from];
+      n_stages++;
+      if (i < len) {
+        argv[i] = NULL;
+      }
+      from = i + 1;
+    }
+  }
+
+  // built-ins must run in the shell itself, so cd can work
+  if (n_stages == 1) {
+    return run_one(stages[0]);
+  }
+  run_pipeline(stages, n_stages);
   return 1;
 }
 
@@ -50,19 +118,21 @@ int run_one(char **argv) {
 int process_line(const char *line) {
   vect_t *tokens = tokenize(line);
   int n = vect_size(tokens);
-  // execvp wants a NULL-terminated array of strings
-  char *argv[n + 1];
-  int argc = 0;
+  char *toks[n + 1];
   int keep_going = 1;
+  int start = 0;
+
+  for (int i = 0; i < n; i++) {
+    toks[i] = (char *) vect_get(tokens, i);
+  }
+  toks[n] = NULL;
 
   for (int i = 0; i <= n && keep_going; i++) {
-    if (i == n || strcmp(vect_get(tokens, i), ";") == 0) {
-      argv[argc] = NULL;
-      keep_going = run_one(argv);
-      argc = 0;
-    } else {
-      argv[argc] = (char *) vect_get(tokens, i);
-      argc++;
+    if (i == n || strcmp(toks[i], ";") == 0) {
+      if (i > start) {
+        keep_going = run_segment(toks, start, i);
+      }
+      start = i + 1;
     }
   }
 
