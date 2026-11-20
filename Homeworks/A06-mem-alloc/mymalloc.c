@@ -1,13 +1,12 @@
 /*
  * mymalloc.c -- a user-space memory allocator backed by mmap/munmap.
  *
- * CHECKPOINT 4: splitting.
+ * CHECKPOINT 5: sorted free list and coalescing.
  *
  * Small requests are served from an embedded free list using first-fit. A
  * block bigger than the request is split, and the leftover goes back on the
- * list, so many small requests can share one page.
- *
- * Freed blocks are not yet merged back together. Coalescing is next.
+ * list, so many small requests can share one page. The list is kept sorted
+ * by address, and a freed block is merged with free neighbours in its page.
  *
  * Header include order matters here. malloc.h textually rewrites the tokens
  * malloc/calloc/free into mymalloc/mycalloc/myfree, so every system header we
@@ -57,8 +56,7 @@ static size_t cached_page_size = 0;
 
 /* Head of the free list: small blocks that have been handed back and can be
  * reused. Large regions never appear here -- they go straight back to the OS.
- * Insertion order is arbitrary for now; checkpoint 5 sorts it by address so
- * that neighbouring blocks can be merged. */
+ * Sorted by address so that neighbouring blocks can be merged. */
 static block_t *free_list = NULL;
 
 /*
@@ -214,17 +212,76 @@ static void free_large(block_t *block) {
  * ------------------------------------------------------------------------ */
 
 /*
- * Adds `block` to the free list.
+ * Adds `block` to the free list, keeping the list sorted by address.
+ * Returns the block now just before it, or NULL if it is the new head.
  * Precondition: block is free, not already on the list, and is a small block
  * of at least sizeof(block_t) user bytes.
  * Side effect: mutates free_list.
- *
- * Checkpoint 5 replaces the body with an address-ordered insertion; the
- * signature stays as it is so its callers do not have to change.
  */
-static void insert_free_block(block_t *block) {
-  block->next = free_list;
-  free_list = block;
+static block_t *insert_free_block(block_t *block) {
+  block_t *prev = NULL;
+  block_t *cur = free_list;
+  while (cur != NULL && (uintptr_t) cur < (uintptr_t) block) {
+    prev = cur;
+    cur = cur->next;
+  }
+  block->next = cur;
+  if (prev == NULL) {
+    free_list = block;
+  } else {
+    prev->next = block;
+  }
+  return prev;
+}
+
+/*
+ * Returns non-zero iff `left`'s user memory ends exactly where `right` starts.
+ * Not enough on its own to merge: see in_same_page.
+ */
+static int blocks_are_adjacent(const block_t *left, const block_t *right) {
+  return (const char *) left + sizeof(block_t) + left->size ==
+         (const char *) right;
+}
+
+/*
+ * Returns non-zero iff `a` and `b` lie in the same page.
+ * The small heap maps one page per mmap call, so same page means same
+ * mapping. Blocks from separate mappings can still be adjacent, and merging
+ * them would make a block that spans two mappings and can't be unmapped.
+ */
+static int in_same_page(const void *a, const void *b) {
+  uintptr_t mask = ~(uintptr_t) (page_size() - 1);
+  return ((uintptr_t) a & mask) == ((uintptr_t) b & mask);
+}
+
+/*
+ * Merges `left` with the block after it on the free list if the two are
+ * adjacent and in the same page. Returns non-zero iff they merged.
+ * Side effect: mutates the list and prints the coalesce trace line.
+ */
+static int try_merge(block_t *left) {
+  block_t *right = left->next;
+  if (right == NULL || !blocks_are_adjacent(left, right) ||
+      !in_same_page(left, right)) {
+    return 0;
+  }
+  size_t merged = left->size + sizeof(block_t) + right->size;
+  debug_printf("free: coalesce blocks of size %zu and %zu to new block of "
+               "size %zu\n", left->size, right->size, merged);
+  left->size = merged;
+  left->next = right->next;
+  return 1;
+}
+
+/*
+ * Merges a just-inserted `block` with its free neighbours: first the block
+ * after it, then `prev` (the block before it, or NULL) with it.
+ */
+static void coalesce_around(block_t *block, block_t *prev) {
+  try_merge(block);
+  if (prev != NULL) {
+    try_merge(prev);
+  }
 }
 
 /*
@@ -319,14 +376,13 @@ static void *allocate_small(size_t need) {
 }
 
 /*
- * Returns a small block to the pool for reuse.
+ * Returns a small block to the pool and merges it with its free neighbours.
  * Side effect: mutates free_list.
  *
- * Checkpoint 5 merges the block with any free neighbours here, and checkpoint
- * 6 hands whole spare pages back to the OS.
+ * Checkpoint 6 hands whole spare pages back to the OS here.
  */
 static void free_small(block_t *block) {
-  insert_free_block(block);
+  coalesce_around(block, insert_free_block(block));
 }
 
 /* ------------------------------------------------------------------------
