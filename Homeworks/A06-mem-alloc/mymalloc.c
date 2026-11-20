@@ -1,12 +1,10 @@
 /*
  * mymalloc.c -- a user-space memory allocator backed by mmap/munmap.
  *
- * CHECKPOINT 1: foundations.
+ * CHECKPOINT 2: the large-block path.
  *
- * Establishes the block header, the page-size lookup, and the pointer
- * arithmetic that converts between a header and the user memory following it.
- * The allocation paths are declared with their contracts but not yet
- * implemented, so mymalloc currently fails every request.
+ * Fills in the helpers declared last time and wires them up, so the allocator
+ * works.
  *
  * Header include order matters here. malloc.h textually rewrites the tokens
  * malloc/calloc/free into mymalloc/mycalloc/myfree, so every system header we
@@ -89,47 +87,108 @@ static block_t *header_of(void *payload) {
   return (block_t *) payload - 1;
 }
 
-/* 
- * Planned helpers. */
+/*
+ * The large-block path with one dedicated mmap region per request.
+*/
 
-/* Returns the bytes to mmap so `user_size` plus a header fits, rounded up to
- * whole pages; 0 if that would overflow. Callers treat 0 as out of memory. */
-static size_t large_region_bytes(size_t user_size);
+/*
+ * Returns the number of bytes to mmap so that `user_size` bytes of user memory
+ * plus a header fit, rounded up to a whole number of pages.
+ * Returns 0 if that computation would overflow; callers treat 0 as OOM.
+ */
+static size_t large_region_bytes(size_t user_size) {
+  size_t page = page_size();
+  if (user_size > SIZE_MAX - sizeof(block_t) - (page - 1)) {
+    return 0;
+  }
+  return ((user_size + sizeof(block_t) + page - 1) / page) * page;
+}
 
-/* Requests `total_bytes` of anonymous private read/write memory from the OS.
- * Returns the region, or NULL on failure. The only mmap call in the file, so
- * the MAP_FAILED check lives in exactly one place. */
-static void *map_region(size_t total_bytes);
+/*
+ * Requests `total_bytes` of anonymous, private, readable/writable memory from
+ * the OS. Returns the region, or NULL if the mapping failed.
+ *
+ */
+static void *map_region(size_t total_bytes) {
+  void *region = mmap(NULL, total_bytes, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (region == MAP_FAILED) {
+    return NULL;
+  }
+  return region;
+}
 
-/* Writes a header with the given size at the start of `region`, returning it.
- * Precondition: region is 16-byte aligned and large enough to hold both. */
-static block_t *init_block(void *region, size_t size);
+/*
+ * Writes a block header at the start of `region` and returns it.
+ * Precondition: region is 16-byte aligned and spans at least
+ * sizeof(block_t) + size bytes.
+ */
+static block_t *init_block(void *region, size_t size) {
+  block_t *block = (block_t *) region;
+  block->size = size;
+  block->next = NULL;
+  return block;
+}
 
-/* Returns non-zero iff `block` describes a large (multi-page) region. The two
- * size ranges cannot overlap, so one comparison suffices and no tag bit is
- * needed: a small block tops out at PAGE_SIZE - 16, while a large request
- * needs that much user memory PLUS a header and so spans at least two pages. */
-static int is_large_block(const block_t *block);
+/*
+ * Returns non-zero iff `block` describes a large (multi-page) region.
+ *
+ * The two size ranges cannot overlap, so this one comparison is enough and no
+ * tag bit is needed. A small block's size is at most PAGE_SIZE - 16. A large
+ * request needs more than PAGE_SIZE - 16 user bytes PLUS a 16-byte header, so
+ * it never fits in one page: the smallest large region is two pages. Nothing,
+ * not even a completely free page (exactly PAGE_SIZE - 16), lands in between.
+ */
+static int is_large_block(const block_t *block) {
+  return block->size > max_small_payload();
+}
 
-/* Serves a request with a fresh region of whole pages for it alone. Returns
- * the user pointer, or NULL on overflow or mapping failure. */
-static void *allocate_large(size_t user_size);
+/*
+ * Serves a request by mapping a fresh region of whole pages for it alone.
+ * Returns the user pointer, or NULL if the size computation overflowed or the
+ * OS refused the mapping.
+ * Side effect: prints the large-block trace line on success only.
+ */
+static void *allocate_large(size_t user_size) {
+  size_t total = large_region_bytes(user_size);
+  if (total == 0) {
+    return NULL;
+  }
 
-/* Returns a large block's whole region to the OS. Precondition:
- * is_large_block(block), and block->size is exactly the mapped length. */
-static void free_large(block_t *block);
+  void *region = map_region(total);
+  if (region == NULL) {
+    return NULL;
+  }
 
+  block_t *block = init_block(region, total);
+  debug_printf("malloc: large block - mmap region of size %zu\n", total);
+  return payload_of(block);
+}
 
-/* Public interface: allocates at least `size` bytes
- * and returns a 16-byte-aligned pointer to
+/*
+ * Returns a large block's whole region to the OS.
+ * The trace line is printed before the unmap, since the header is unreadable
+ * afterwards.
+ * Precondition: is_large_block(block), and block->size is exactly the length
+ * that was originally mapped.
+ */
+static void free_large(block_t *block) {
+  debug_printf("free: munmap region of size %zu\n", block->size);
+  munmap(block, block->size);
+}
+
+/*
+ * Public interface
+ * Allocates at least `size` bytes and returns a 16-byte-aligned pointer to
  * them, or NULL if the request cannot be satisfied. Contents are
  * uninitialized.
  */
 void *mymalloc(size_t size) {
   debug_printf("Malloc %zu bytes\n", size);
-  /* Checkpoint 2 routes this to allocate_large; checkpoint 3 adds the small
-   * path in front of it. */
-  return NULL;
+  /* There is no free list yet, so every request -- small or large -- takes
+   * the large path and gets its own region. Checkpoint 3 puts the small path
+   * in front of this. */
+  return allocate_large(size);
 }
 
 /*
@@ -167,7 +226,10 @@ void myfree(void *ptr) {
    * header is gone, and once coalescing exists it is stale. */
   size_t freed = block->size;
 
-  /* Checkpoint 2 releases the region here. */
+  /* Every block handed out so far is a whole-page region, so all of them
+   * classify as large. Checkpoint 3 adds the small branch. */
+  assert(is_large_block(block));
+  free_large(block);
 
   debug_printf("Freed %zu bytes\n", freed);
   (void) freed; /* used only by debug_printf, which -DSHUSH compiles away */
