@@ -18,6 +18,10 @@
  * never included at all.
  */
 
+/* The Makefile builds with -std=c11, which hides MAP_ANONYMOUS on older glibc.
+ * This must come before any #include. */
+#define _DEFAULT_SOURCE
+
 #include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
