@@ -1,14 +1,13 @@
 /*
  * mymalloc.c -- a user-space memory allocator backed by mmap/munmap.
  *
- * CHECKPOINT 3: the small-block free list.
+ * CHECKPOINT 4: splitting.
  *
- * Adds the embedded free list and first-fit selection, so small requests are
- * served out of pooled memory instead of costing a fresh page and two system
- * calls each. Freed small blocks go back on the list and get reused.
+ * Small requests are served from an embedded free list using first-fit. A
+ * block bigger than the request is split, and the leftover goes back on the
+ * list, so many small requests can share one page.
  *
- * Blocks are not yet subdivided, so a small request still occupies a whole
- * page's worth of block -- it is just a recycled one now. Splitting is next.
+ * Freed blocks are not yet merged back together. Coalescing is next.
  *
  * Header include order matters here. malloc.h textually rewrites the tokens
  * malloc/calloc/free into mymalloc/mycalloc/myfree, so every system header we
@@ -58,7 +57,7 @@ static size_t cached_page_size = 0;
 
 /* Head of the free list: small blocks that have been handed back and can be
  * reused. Large regions never appear here -- they go straight back to the OS.
- * Insertion order is arbitrary for now; checkpoint 4 sorts it by address so
+ * Insertion order is arbitrary for now; checkpoint 5 sorts it by address so
  * that neighbouring blocks can be merged. */
 static block_t *free_list = NULL;
 
@@ -257,6 +256,26 @@ static block_t *take_first_fit(size_t need) {
 }
 
 /*
+ * Shrinks `block` to `need` user bytes and puts the leftover on the free list
+ * as its own block, but only if the leftover can hold a header plus at least
+ * sizeof(block_t) user bytes. Otherwise the slack stays inside `block`.
+ * Precondition: block is off the free list, block->size >= need, and both are
+ * multiples of 16.
+ * Side effect: mutates free_list and prints the splitting trace line.
+ */
+static void split_block(block_t *block, size_t need) {
+  if (block->size - need < 2 * sizeof(block_t)) {
+    return;
+  }
+  block_t *rest = init_block((char *) payload_of(block) + need,
+                             block->size - need - sizeof(block_t));
+  block->size = need;
+  insert_free_block(rest);
+  debug_printf("malloc: splitting - blocks of size %zu and %zu created\n",
+               block->size, rest->size);
+}
+
+/*
  * Maps one page, sets it up as a single free block spanning that whole page,
  * and puts it on the free list. Returns the new block, or NULL if the OS
  * refused the mapping.
@@ -287,6 +306,7 @@ static void *allocate_small(size_t need) {
   for (;;) {
     block_t *block = take_first_fit(need);
     if (block != NULL) {
+      split_block(block, need);
       debug_printf("malloc: block of size %zu found\n", block->size);
       return payload_of(block);
     }
