@@ -1,10 +1,14 @@
 /*
  * mymalloc.c -- a user-space memory allocator backed by mmap/munmap.
  *
- * CHECKPOINT 2: the large-block path.
+ * CHECKPOINT 3: the small-block free list.
  *
- * Fills in the helpers declared last time and wires them up, so the allocator
- * works.
+ * Adds the embedded free list and first-fit selection, so small requests are
+ * served out of pooled memory instead of costing a fresh page and two system
+ * calls each. Freed small blocks go back on the list and get reused.
+ *
+ * Blocks are not yet subdivided, so a small request still occupies a whole
+ * page's worth of block -- it is just a recycled one now. Splitting is next.
  *
  * Header include order matters here. malloc.h textually rewrites the tokens
  * malloc/calloc/free into mymalloc/mycalloc/myfree, so every system header we
@@ -48,6 +52,12 @@ _Static_assert(sizeof(block_t) == 16, "block header must be 16 bytes");
 /* The OS page size, queried once by page_size() and cached here. */
 static size_t cached_page_size = 0;
 
+/* Head of the free list: small blocks that have been handed back and can be
+ * reused. Large regions never appear here -- they go straight back to the OS.
+ * Insertion order is arbitrary for now; checkpoint 4 sorts it by address so
+ * that neighbouring blocks can be merged. */
+static block_t *free_list = NULL;
+
 /*
  * Returns the system's page size in bytes.
  * Queries the OS on the first call only and caches the answer; this is the
@@ -72,6 +82,21 @@ static size_t max_small_payload(void) {
 }
 
 /*
+ * Returns `bytes` rounded up to the next multiple of the header size, with a
+ * floor of one header's worth.
+ *
+ * Every block size is kept at a multiple of 16 so that splitting a block
+ * leaves the next header 16-byte aligned, which in turn keeps every payload
+ * suitably aligned for any scalar type. The floor keeps the free list clear of
+ * blocks too small to hold a header once they are freed.
+ * Precondition: bytes <= SIZE_MAX - sizeof(block_t) + 1, checked by callers.
+ */
+static size_t round_up_to_alignment(size_t bytes) {
+  size_t aligned = (bytes + sizeof(block_t) - 1) & ~(sizeof(block_t) - 1);
+  return aligned < sizeof(block_t) ? sizeof(block_t) : aligned;
+}
+
+/*
  * Returns a pointer to the first user byte of `block`.
  * Precondition: block is non-NULL.
  */
@@ -87,9 +112,9 @@ static block_t *header_of(void *payload) {
   return (block_t *) payload - 1;
 }
 
-/*
- * The large-block path with one dedicated mmap region per request.
-*/
+/* ------------------------------------------------------------------------
+ * The large-block path: one dedicated mmap region per request.
+ * ------------------------------------------------------------------------ */
 
 /*
  * Returns the number of bytes to mmap so that `user_size` bytes of user memory
@@ -108,6 +133,10 @@ static size_t large_region_bytes(size_t user_size) {
  * Requests `total_bytes` of anonymous, private, readable/writable memory from
  * the OS. Returns the region, or NULL if the mapping failed.
  *
+ * This is the only call to mmap in the file, which keeps the MAP_FAILED check
+ * in one place -- mmap signals failure with (void *) -1, not NULL, so a bare
+ * null check elsewhere would miss it and dereference -1.
+ * Precondition: total_bytes is non-zero and a multiple of page_size().
  */
 static void *map_region(size_t total_bytes) {
   void *region = mmap(NULL, total_bytes, PROT_READ | PROT_WRITE,
@@ -177,17 +206,126 @@ static void free_large(block_t *block) {
   munmap(block, block->size);
 }
 
+/* ------------------------------------------------------------------------
+ * The small-block path: a pooled free list carved out of single pages.
+ * ------------------------------------------------------------------------ */
+
 /*
- * Public interface
+ * Adds `block` to the free list.
+ * Precondition: block is free, not already on the list, and is a small block
+ * of at least sizeof(block_t) user bytes.
+ * Side effect: mutates free_list.
+ *
+ * Checkpoint 5 replaces the body with an address-ordered insertion; the
+ * signature stays as it is so its callers do not have to change.
+ */
+static void insert_free_block(block_t *block) {
+  block->next = free_list;
+  free_list = block;
+}
+
+/*
+ * Removes and returns the first block on the free list with at least `need`
+ * user bytes, or NULL if none fits. This is the first-fit strategy.
+ * Side effect: unlinks the block from free_list.
+ *
+ * Deliberately prints nothing: the "found" trace line has to come after any
+ * split, so the caller owns it.
+ */
+static block_t *take_first_fit(size_t need) {
+  block_t *previous = NULL;
+  block_t *current = free_list;
+
+  while (current != NULL) {
+    if (current->size >= need) {
+      if (previous == NULL) {
+        free_list = current->next;
+      } else {
+        previous->next = current->next;
+      }
+      current->next = NULL;
+      return current;
+    }
+    previous = current;
+    current = current->next;
+  }
+  return NULL;
+}
+
+/*
+ * Maps one page, sets it up as a single free block spanning that whole page,
+ * and puts it on the free list. Returns the new block, or NULL if the OS
+ * refused the mapping.
+ *
+ * Mapping exactly one page at a time is what later lets coalescing decide
+ * whether two blocks came from the same mmap call by comparing page bases.
+ */
+static block_t *new_free_page(void) {
+  void *region = map_region(page_size());
+  if (region == NULL) {
+    return NULL;
+  }
+  block_t *block = init_block(region, max_small_payload());
+  insert_free_block(block);
+  return block;
+}
+
+/*
+ * Serves a small request out of the free list, mapping a fresh page first if
+ * nothing on the list fits. Returns the user pointer, or NULL on OOM.
+ * Precondition: need is a multiple of 16 and at most max_small_payload().
+ *
+ * The loop runs at most twice: a fresh page is a block of exactly
+ * max_small_payload() user bytes, which the precondition guarantees is big
+ * enough, so the second search cannot miss.
+ */
+static void *allocate_small(size_t need) {
+  for (;;) {
+    block_t *block = take_first_fit(need);
+    if (block != NULL) {
+      debug_printf("malloc: block of size %zu found\n", block->size);
+      return payload_of(block);
+    }
+
+    debug_printf("malloc: block of size %zu not found - calling mmap\n", need);
+    if (new_free_page() == NULL) {
+      return NULL;
+    }
+  }
+}
+
+/*
+ * Returns a small block to the pool for reuse.
+ * Side effect: mutates free_list.
+ *
+ * Checkpoint 5 merges the block with any free neighbours here, and checkpoint
+ * 6 hands whole spare pages back to the OS.
+ */
+static void free_small(block_t *block) {
+  insert_free_block(block);
+}
+
+/* ------------------------------------------------------------------------
+ * Public interface.
+ * ------------------------------------------------------------------------ */
+
+/*
  * Allocates at least `size` bytes and returns a 16-byte-aligned pointer to
  * them, or NULL if the request cannot be satisfied. Contents are
  * uninitialized.
  */
 void *mymalloc(size_t size) {
   debug_printf("Malloc %zu bytes\n", size);
-  /* There is no free list yet, so every request -- small or large -- takes
-   * the large path and gets its own region. Checkpoint 3 puts the small path
-   * in front of this. */
+  /* Guard the rounding itself: without this a size near SIZE_MAX would wrap
+   * to a tiny value and be misclassified as a small request. */
+  if (size > SIZE_MAX - sizeof(block_t)) {
+    return NULL;
+  }
+
+  size_t need = round_up_to_alignment(size);
+  if (need <= max_small_payload()) {
+    return allocate_small(need);
+  }
   return allocate_large(size);
 }
 
@@ -202,6 +340,10 @@ void *mycalloc(size_t nmemb, size_t size) {
   size_t total = nmemb * size;
 
   void *payload = mymalloc(total);
+  /* Now that small blocks are recycled, this memset is load-bearing: a reused
+   * block still holds whatever the previous owner wrote. Checkpoint 6 skips it
+   * again for large requests, which always come from freshly mapped -- and so
+   * already zeroed -- pages. */
   if (payload != NULL) {
     memset(payload, 0, total);
   }
@@ -226,10 +368,11 @@ void myfree(void *ptr) {
    * header is gone, and once coalescing exists it is stale. */
   size_t freed = block->size;
 
-  /* Every block handed out so far is a whole-page region, so all of them
-   * classify as large. Checkpoint 3 adds the small branch. */
-  assert(is_large_block(block));
-  free_large(block);
+  if (is_large_block(block)) {
+    free_large(block);
+  } else {
+    free_small(block);
+  }
 
   debug_printf("Freed %zu bytes\n", freed);
   (void) freed; /* used only by debug_printf, which -DSHUSH compiles away */
