@@ -41,7 +41,7 @@
 <div class="page">
 
 <div class="box key" style="border-left:0.6px solid var(--rule)">
-<b>Exam = 3 questions</b> (last year: 60 min, 34 pts). <b>Q1</b> fork "which outputs are possible?" → box 1. <b>Q2</b> virtual → physical address table → box 2. <b>Q3</b> seven TRUE/FALSE → boxes 3–4. Everything else → boxes 5+. Each box: the exact procedure, then one worked example.
+<b>Exam = 3 questions</b> (last year: 60 min, 34 pts). <b>Q1</b> fork "which outputs are possible?" → box 1. <b>Q2</b> virtual → physical address table → box 2. <b>Q3</b> seven TRUE/FALSE → boxes 3–4 (worked example at the top of the back). Everything else → boxes 5+. Each box: the exact procedure, then one worked example.
 </div>
 
 <div class="box flow">
@@ -87,36 +87,43 @@ Step 3: options with 4 lines → out. Options starting with 22 → out (prefix i
 
 <div class="box flow">
 <h2>2. Q2 procedure: virtual → physical table <span class="tag">Q2</span></h2>
-<p><b>Input:</b> a page table (VPN, PFN, permissions) and a few instructions, each with its address on the left. 4096-byte pages: <b>offset = last 3 hex digits, VPN = first 5</b>.</p>
-<p class="step">STEP 1 — Make the rows. For each instruction, in order:</p>
+<p><b>Input:</b> a page table (VPN → PFN, permissions) and 2–3 instructions, each with its own address on the left. You fill 4 columns per row: virtual address, physical address, READ/WRITE/FETCH, Fault.</p>
+
+<p class="step">PART A — Turn the code into rows (each instruction gives 1 or 2 rows)</p>
+<pre>0x00074384   sub %ebx, 0x0ff2c010
+    ^                    ^
+  Row 1               Row 2
+  (left address)      (0x number, no $)</pre>
 <ul>
-<li><b>Row 1</b>: the left-column address. Type = <b>FETCH</b>.</li>
-<li><b>Row 2</b>: only if an operand is a <b>bare hex number with no $</b> (or <code>(%reg)</code>). Type comes from this table. <code>$0x10</code> is a constant and <code>%eax</code> is a register: no row for those.</li>
+<li><b>Row 1</b> = the address in the left column. Its type is always <b>FETCH</b>.</li>
+<li><b>Row 2</b> = an operand that starts with <code>0x</code> and has <b>no $</b> in front. Skip operands like <code>$0x10</code> (constant) and <code>%eax</code> (register). If there's no such operand, the instruction only gives Row 1.</li>
 </ul>
+<p><b>Type for Row 2</b>: answer these questions in order and stop at the first yes.</p>
 <table>
-<tr><th>The instruction looks like</th><th>Type to write</th><th>Needs</th></tr>
-<tr><td><code>mov 0xNUM, %reg</code> (memory on the LEFT)</td><td>READ</td><td>r</td></tr>
-<tr><td><code>add/sub/cmp 0xNUM, %reg</code></td><td>READ</td><td>r</td></tr>
-<tr><td><code>mov %reg, 0xNUM</code> (memory on the RIGHT)</td><td>WRITE</td><td>w</td></tr>
-<tr><td><code>add/sub/and/or/xor %reg, 0xNUM</code>, <code>inc/dec 0xNUM</code> (math INTO memory)</td><td>WRITE/READ</td><td>r and w</td></tr>
-<tr><td>the instruction's own address</td><td>FETCH</td><td>x</td></tr></table>
-<p class="step">STEP 2 — For each row, fill the physical address.</p>
-<ol>
-<li>Write the VA as 8 hex digits (add leading zeros). Draw a bar after digit 5: <code>0x00074|384</code>.</li>
-<li>Search the VPN column for the left part, <b>matching all 5 digits</b> (0b3c<b>4</b> ≠ 0b3c<b>3</b>).</li>
-<li><b>Not found</b> → physical address = <b>none</b>, Fault = <b>YES</b>. This row is done.</li>
-<li><b>Found</b> → physical address = <b>PFN digits + the same last 3 digits</b>: <code>0x0f320|384</code>.</li>
-</ol>
-<p class="step">STEP 3 — Fill the Fault column (found rows only).</p>
-<p>Take the "Needs" letter(s) from step 1. Look at that page's permission string, positions <b>r w x</b>. If any needed position is <b>-</b> → Fault <b>YES</b>, else <b>NO</b>. <b>Keep the physical address</b> you wrote even when it faults (both answer keys did this). Judge every row on its own, even after an earlier fault.</p>
-<p class="trap">If the exam's own instructions say "write none if the access faults", follow the exam instead. The two trap faults: FETCH from a page with no x (<code>r--</code>, <code>rw-</code>), and WRITE or WRITE/READ to a page with no w (<code>r--</code>, <code>r-x</code>).</p>
-<div class="ex"><b>Example (last year's exam).</b> Table: 00074→0f320 <code>r--</code>, 0ff2c→012ab <code>rw-</code>, 01a8c→000d0 <code>rwx</code>.<br>
-Code: <code>0x00074384  sub %ebx, 0x0ff2c010</code> and <code>0x01a8c340  mov 0x00074100, %ecx</code>.
-<table><tr><th>VA</th><th>PA</th><th>Type</th><th>Fault</th><th>Why</th></tr>
-<tr><td class="m">0x00074384</td><td class="m">0x0f320384</td><td>FETCH</td><td class="F">YES</td><td>no x</td></tr>
-<tr><td class="m">0x0ff2c010</td><td class="m">0x012ab010</td><td>WRITE/READ</td><td>NO</td><td>math into mem; r+w ok</td></tr>
-<tr><td class="m">0x01a8c340</td><td class="m">0x000d0340</td><td>FETCH</td><td>NO</td><td>x ok</td></tr>
-<tr><td class="m">0x00074100</td><td class="m">0x0f320100</td><td>READ</td><td>NO</td><td>mem on left; r ok</td></tr></table></div>
+<tr><th>Question</th><th>If yes, write</th></tr>
+<tr><td>Is the 0x number <b>left</b> of the comma? (<code>mov 0x…, %ecx</code>, <code>add 0x…, %eax</code>)</td><td><b>READ</b></td></tr>
+<tr><td>Is it <b>right</b> of the comma and the instruction is <code>mov</code>? (<code>mov %eax, 0x…</code>)</td><td><b>WRITE</b></td></tr>
+<tr><td>Is it <b>right</b> of the comma with math? (<code>add</code>, <code>sub</code>, <code>and</code>, <code>or</code>, <code>xor</code>; also <code>inc 0x…</code>/<code>dec 0x…</code>)</td><td><b>WRITE/READ</b><br>(reads old value, writes the new one)</td></tr></table>
+
+<p class="step">PART B — For each row, do these 4 moves</p>
+<table>
+<tr><th style="width:17%">Move</th><th>What to do</th><th style="width:27%">Example: 0x00074384</th></tr>
+<tr><td><b>1. Split</b></td><td>Write the address as 8 hex digits (add zeros on the left if short). Draw a bar after the 5th digit. Left = VPN, right = offset.</td><td class="m">00074 | 384</td></tr>
+<tr><td><b>2. Look up</b></td><td>Find the VPN in the table's VPN column. All 5 digits must match exactly (0b3c<b>4</b> ≠ 0b3c<b>3</b>).<br><b>Not in the table?</b> → physical address = <b>none</b>, Fault = <b>YES</b>. Skip moves 3–4.</td><td>00074 → PFN <b>0f320</b>, perms <b>r--</b></td></tr>
+<tr><td><b>3. Glue</b></td><td>Physical address = <code>0x</code> + the 5 PFN digits + the same 3 offset digits.</td><td class="m">0x0f320384</td></tr>
+<tr><td><b>4. Check</b></td><td>The perms string always has 3 spots: <b>1st = r, 2nd = w, 3rd = x</b>. A letter means allowed; <b>-</b> means not allowed.<br>FETCH needs <b>x</b> (3rd spot). READ needs <b>r</b> (1st). WRITE needs <b>w</b> (2nd). WRITE/READ needs <b>r and w</b>.<br>Needed spot is <b>-</b> → Fault <b>YES</b>. Otherwise <b>NO</b>.</td><td>FETCH needs x. r-<b>-</b>: 3rd spot is - → <b>YES</b></td></tr></table>
+<ul>
+<li><b>Keep the physical address even when the fault is from permissions</b> (both answer keys did). Only "not in the table" gets <b>none</b>. If the exam's instructions say "write none if it faults", follow the exam.</li>
+<li>Do each row on its own, even if an earlier row faulted.</li>
+</ul>
+
+<div class="ex"><b>Full example (last year's exam).</b> Table: 00074 → 0f320 <code>r--</code> · 0ff2c → 012ab <code>rw-</code> · 01a8c → 000d0 <code>rwx</code>.<br>
+Code: <code>0x00074384  sub %ebx, 0x0ff2c010</code> · <code>0x01a8c340  mov 0x00074100, %ecx</code>
+<table><tr><th>VA split</th><th>Look up</th><th>PA</th><th>Type → need</th><th>Fault</th></tr>
+<tr><td class="m">00074|384</td><td class="m">0f320 r--</td><td class="m">0x0f320384</td><td>FETCH → x: <b>-</b></td><td class="F">YES</td></tr>
+<tr><td class="m">0ff2c|010</td><td class="m">012ab rw-</td><td class="m">0x012ab010</td><td>WRITE/READ → r, w ✓</td><td>NO</td></tr>
+<tr><td class="m">01a8c|340</td><td class="m">000d0 rwx</td><td class="m">0x000d0340</td><td>FETCH → x ✓</td><td>NO</td></tr>
+<tr><td class="m">00074|100</td><td class="m">0f320 r--</td><td class="m">0x0f320100</td><td>READ → r ✓</td><td>NO</td></tr></table></div>
 </div>
 
 <div class="box flow">
@@ -147,18 +154,23 @@ Code: <code>0x00074384  sub %ebx, 0x0ff2c010</code> and <code>0x01a8c340  mov 0x
 <tr><td>"…would hang" / "read never returns 0"</td><td>Look at your pipe ends: if any process that's still alive (especially the reader) still holds a <b>w</b> → hangs / never 0. All w crossed out → reader gets 0.</td></tr>
 <tr><td>"read returns N" / "loop runs once"</td><td>read returns what's already in the pipe. Data written in one <code>write</code> → can come back whole. Several writes → could come back in pieces, so "exactly once" → <span class="F">FALSE</span>.</td></tr></table>
 <p><b>Schedules to try</b> (to break "always" or find a "could"): (a) a new thread/child runs <b>completely, immediately</b> when created; (b) it does <b>not run at all</b> until main/the parent has finished; (c) the reader runs <b>between</b> two writes.</p>
-<div class="ex"><b>Example (last year's exam).</b> <code>morker</code>: lock; if (moo &gt; 1000) print "meh!"; unlock. main: create t1; loop 2000× {lock; moo++; unlock}; create t2; join t1; return.<br>
-Mark-up: moo is always locked; t1 joined, <b>t2 not</b>; every lock has an unlock.<br>
-(a) "Always prints meh! at least once" → schedule (a) for t1 (runs while moo = 0, no print) + schedule (b) for t2 (main returns first) → nothing printed → <span class="F">FALSE</span>.<br>
-(d) "Mutex may cause it to get stuck" → no deadlock pattern → <span class="F">FALSE</span>.<br>
-(f) "Possible to print meh! only once" → t1 early (no print), t2 runs before main returns (moo = 2000, prints) → <span class="T">TRUE</span>.<br>
-(b) exec frees heap <span class="T">T</span>, (c) threads share heap <span class="T">T</span>, (e) failed fork returns −1 in both <span class="F">F</span>, (g) child dies with parent <span class="F">F</span> → all from box 4.</div>
+
 </div>
 
 </div>
 
 <!-- ======================= BACK ======================= -->
 <div class="page">
+
+<div class="box">
+<h2>3 (cont.). Q3 worked example (last year's exam) <span class="tag">Q3</span></h2>
+<p><code>morker</code>: lock; if (moo &gt; 1000) print "meh!"; unlock. main: create t1; loop 2000× {lock; moo++; unlock}; create t2; join t1; return.<br>
+Mark-up: moo is always locked; t1 joined, <b>t2 not</b>; every lock has an unlock.<br>
+(a) "Always prints meh! at least once" → schedule (a) for t1 (runs while moo = 0, no print) + schedule (b) for t2 (main returns first) → nothing printed → <span class="F">FALSE</span>.<br>
+(d) "Mutex may cause it to get stuck" → no deadlock pattern → <span class="F">FALSE</span>.<br>
+(f) "Possible to print meh! only once" → t1 early (no print), t2 runs before main returns (moo = 2000, prints) → <span class="T">TRUE</span>.<br>
+(b) exec frees heap <span class="T">T</span>, (c) threads share heap <span class="T">T</span>, (e) failed fork returns −1 in both <span class="F">F</span>, (g) child dies with parent <span class="F">F</span> → all from box 4.</p>
+</div>
 
 <div class="box flow">
 <h2>4. Q3 lookup: general statements → answer <span class="tag">Q3</span></h2>
