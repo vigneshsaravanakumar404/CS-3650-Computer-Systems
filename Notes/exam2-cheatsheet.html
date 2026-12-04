@@ -103,11 +103,11 @@ So the only possible outputs are <b>11, 22, 11</b> and <b>11, 11, 22</b> → cir
     ^              ^
   row 1          row 2
   FETCH          READ (left of comma)</pre>
-<p>2 instructions → 4 rows, in the order: instr 1 fetch, instr 1 data, instr 2 fetch, instr 2 data.</p>
+<p><b>In the answer table: rows 1 and 3 = FETCH</b> (address at the start of a code line). <b>Rows 2 and 4 = data</b> (address inside the instruction) → use REF A.</p>
 <p class="step">REF A — Which operation is the row?</p>
 <table>
 <tr><th>The row's address comes from…</th><th>Operation</th></tr>
-<tr><td>the <b>left column</b> (where the instruction itself lives)</td><td><b>FETCH</b></td></tr>
+<tr><td>the <b>start of a code line</b>, before <code>mov</code>/<code>xor</code> (where the instruction lives)</td><td><b>FETCH</b></td></tr>
 <tr><td>a <code>0x…</code> number in the instruction, <b>left</b> of the comma<br><span class="m">mov 0x00e17030, %eax</span></td><td><b>READ</b></td></tr>
 <tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>mov</b><br><span class="m">mov %eax, 0x00c8a010</span></td><td><b>WRITE</b></td></tr>
 <tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>math</b> (add, sub, xor, and, or, inc, dec)<br><span class="m">xor %eax, 0x00064100</span></td><td><b>WRITE/READ</b></td></tr>
@@ -131,7 +131,7 @@ VPN not in the table → physical address = <b>none</b>.</p>
 
 <p class="step">INSTRUCTIONS — do each row, top to bottom</p>
 <ol>
-<li><b>Operation:</b> is this row the left address or the <code>0x…</code> operand? → REF A.</li>
+<li><b>Operation:</b> find the address in the code. At the start of a line → FETCH. Inside the instruction → REF A.</li>
 <li><b>Split</b> the virtual address: first 5 digits | last 3.</li>
 <li><b>Find</b> the first 5 in the <b>VPN column</b> (all 5 digits must match; ignore the frame column). Not there → physical address <b>none</b>, Fault <b>YES</b>, go to the next row.</li>
 <li><b>Physical address:</b> REF B.</li>
