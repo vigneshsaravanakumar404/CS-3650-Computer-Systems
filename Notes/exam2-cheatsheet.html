@@ -34,6 +34,8 @@
   .T { color: var(--ok); font-weight: bold; }
   .F { color: var(--bad); font-weight: bold; }
   .nw { white-space: nowrap; }
+  .ex table { font-size: 6.7pt; }
+  .ex table .m { font-size: 6.1pt; }
   .tf td:first-child { white-space: nowrap; width: 1%; }
   .step { font-weight: bold; color: var(--hd); }
 </style>
@@ -94,46 +96,60 @@ Step 3: one card each → 2 ways: 22 then 11, or 11 then 22.<br>
 So the only possible outputs are <b>11, 22, 11</b> and <b>11, 11, 22</b> → circle <b>A</b> and <b>E</b>. Everything else either has 4 lines, starts with 22, or has two 22s.</div>
 </div>
 
-<div class="box flow">
-<h2>2. Q2 procedure: virtual → physical table <span class="tag">Q2</span></h2>
-<p><b>Input:</b> a page table (VPN → PFN, permissions) and 2–3 instructions, each with its own address on the left.</p>
+<div class="box flow" style="font-size:7.7pt">
+<h2>2. Q2: virtual → physical address table <span class="tag">Q2</span></h2>
+<p class="step">REF A — Which operation is the row?</p>
+<table>
+<tr><th>The row's address comes from…</th><th>Operation</th></tr>
+<tr><td>the <b>left column</b> (where the instruction itself lives)</td><td><b>FETCH</b></td></tr>
+<tr><td>a <code>0x…</code> number in the instruction, <b>left</b> of the comma<br><span class="m">mov 0x00e17030, %eax</span></td><td><b>READ</b></td></tr>
+<tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>mov</b><br><span class="m">mov %eax, 0x00c8a010</span></td><td><b>WRITE</b></td></tr>
+<tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>math</b> (add, sub, xor, and, or, inc, dec)<br><span class="m">xor %eax, 0x00064100</span></td><td><b>WRITE/READ</b></td></tr>
+<tr><td><code>$0x…</code> (constant) or <code>%reg</code> (register)</td><td>not a row</td></tr></table>
+<p>The permissions <b>never</b> decide the operation. They only decide the fault.</p>
 
-<p class="step">PART A — Turn the code into rows (each instruction gives 1 or 2 rows)</p>
+<p class="step">REF B — Physical address = glue, never add</p>
+<p><b>0x</b> + <b>5-digit frame number</b> from the table + <b>last 3 digits</b> of the virtual address.<br>
+<span class="m">0x00052|618</span>: VPN 00052 → frame 0e391 → <b class="m">0x0e391618</b>.<br>
+VPN not in the table → physical address = <b>none</b>.</p>
+
+<p class="step">REF C — Fault = YES if ANY of these is true</p>
+<table>
+<tr><th>Check</th><th>Fault when…</th></tr>
+<tr><td>Mapped?</td><td>the first 5 digits are <b>not</b> in the VPN column</td></tr>
+<tr><td>FETCH</td><td>3rd letter is <b>-</b> (no x): <code>r--</code>, <code>rw-</code></td></tr>
+<tr><td>READ</td><td>1st letter is <b>-</b> (no r)</td></tr>
+<tr><td>WRITE</td><td>2nd letter is <b>-</b> (no w): <code>r--</code>, <code>r-x</code></td></tr>
+<tr><td>WRITE/READ</td><td>1st <b>or</b> 2nd letter is <b>-</b></td></tr></table>
+<p>None true → Fault <b>NO</b>. Letters are always in the order <b>r w x</b>.</p>
+
+<p class="step">INSTRUCTIONS — do each row, top to bottom</p>
+<ol>
+<li><b>Rows:</b> already filled in on the exam (left address, then the <code>0x…</code> operand, per instruction).</li>
+<li><b>Operation:</b> REF A.</li>
+<li><b>Split</b> the virtual address: first 5 digits | last 3.</li>
+<li><b>Find</b> the first 5 in the <b>VPN column</b> (all 5 digits must match; ignore the frame column). Not there → physical address <b>none</b>, Fault <b>YES</b>, go to the next row.</li>
+<li><b>Physical address:</b> REF B.</li>
+<li><b>Fault:</b> REF C. Keep the physical address even if it faults for permissions. Each row is judged on its own.</li>
+</ol>
+
+<div class="ex"><b>Example 1 (this year's exam).</b> 00030 → 0c720 <code>r-x</code> · 00068 → a167e <code>rw-</code> · 00c8a → 00030 <code>r--</code> · 0ff2c → da124 <code>rw-</code>
+<pre>0x00030324   mov %eax, 0x00c8a010
+0x0ff2c340   xor %eax, 0x00064100</pre>
+<table><tr><th>VA</th><th>Op</th><th>Lookup</th><th>PA</th><th>Fault</th></tr>
+<tr><td class="m">00030|324</td><td>FETCH</td><td class="m">0c720 r-x</td><td class="m">0x0c720324</td><td>NO</td></tr>
+<tr><td class="m">00c8a|010</td><td>WRITE (mov)</td><td class="m">00030 r--</td><td class="m">0x00030010</td><td class="F">YES: no w</td></tr>
+<tr><td class="m">0ff2c|340</td><td>FETCH</td><td class="m">da124 rw-</td><td class="m">0xda124340</td><td class="F">YES: no x</td></tr>
+<tr><td class="m">00064|100</td><td>WRITE/ READ (xor)</td><td>not in table</td><td>none</td><td class="F">YES: unmapped</td></tr></table></div>
+
+<div class="ex"><b>Example 2 (last year's exam).</b> 00074 → 0f320 <code>r--</code> · 0ff2c → 012ab <code>rw-</code> · 01a8c → 000d0 <code>rwx</code>
 <pre>0x00074384   sub %ebx, 0x0ff2c010
-    ^                    ^
-  Row 1               Row 2
-  (left address)      (0x number, no $)</pre>
-<ul>
-<li><b>Row 1</b> = the address in the left column. Its type is always <b>FETCH</b>.</li>
-<li><b>Row 2</b> = an operand that starts with <code>0x</code> and has <b>no $</b> in front. Skip operands like <code>$0x10</code> (constant) and <code>%eax</code> (register). If there's no such operand, the instruction only gives Row 1.</li>
-</ul>
-<p><b>Type for Row 2</b>: answer these questions in order and stop at the first yes.</p>
-<table>
-<tr><th>Question</th><th>If yes, write</th></tr>
-<tr><td>Is the 0x number <b>left</b> of the comma? (<code>mov 0x…, %ecx</code>, <code>add 0x…, %eax</code>)</td><td><b>READ</b></td></tr>
-<tr><td>Is it <b>right</b> of the comma and the instruction is <code>mov</code>? (<code>mov %eax, 0x…</code>)</td><td><b>WRITE</b></td></tr>
-<tr><td>Is it <b>right</b> of the comma with math? (<code>add</code>, <code>sub</code>, <code>and</code>, <code>or</code>, <code>xor</code>; also <code>inc 0x…</code>/<code>dec 0x…</code>)</td><td><b>WRITE/READ</b><br>(reads old value, writes the new one)</td></tr></table>
-
-<p class="step">PART B — For each row, do these 4 moves</p>
-<table>
-<tr><th style="width:17%">Move</th><th>What to do</th><th style="width:27%">Example: 0x00074384</th></tr>
-<tr><td><b>1. Split</b></td><td>Write the address as 8 hex digits (add zeros on the left if short). Draw a bar after the 5th digit. Left = VPN, right = offset.</td><td class="m">00074 | 384</td></tr>
-<tr><td><b>2. Look up</b></td><td>Find the VPN in the table's VPN column. All 5 digits must match exactly (0b3c<b>4</b> ≠ 0b3c<b>3</b>).<br><b>Not in the table?</b> → physical address = <b>none</b>, Fault = <b>YES</b>. Skip moves 3–4.</td><td>00074 → PFN <b>0f320</b>, perms <b>r--</b></td></tr>
-<tr><td><b>3. Glue</b></td><td>Physical address = <code>0x</code> + the 5 PFN digits + the same 3 offset digits.</td><td class="m">0x0f320384</td></tr>
-<tr><td><b>4. Check</b></td><td>The perms string always has 3 spots: <b>1st = r, 2nd = w, 3rd = x</b>. A letter means allowed; <b>-</b> means not allowed.<br>FETCH needs <b>x</b> (3rd spot). READ needs <b>r</b> (1st). WRITE needs <b>w</b> (2nd). WRITE/READ needs <b>r and w</b>.<br>Needed spot is <b>-</b> → Fault <b>YES</b>. Otherwise <b>NO</b>.</td><td>FETCH needs x. r-<b>-</b>: 3rd spot is - → <b>YES</b></td></tr></table>
-<ul>
-<li><b>Keep the physical address even when the fault is from permissions</b> (both answer keys did). Only "not in the table" gets <b>none</b>. Do each row on its own, even after a fault. If the exam's instructions say "write none if it faults", follow the exam.</li>
-
-</ul>
-
-<div class="ex"><b>Full example (this year's format).</b> Table: 00030 → 0c720 <code>r-x</code> · 00068 → a167e <code>rw-</code> · 00c8a → 00030 <code>r--</code> · 0ff2c → da124 <code>rw-</code>.<br>
-Code: <code>0x00030324  mov %eax, 0x00c8a010</code> · <code>0x0ff2c340  xor %eax, 0x00064100</code>
-<table><tr><th>VA split</th><th>Look up</th><th>PA</th><th>Type → need</th><th>Fault</th></tr>
-<tr><td class="m">00030|324</td><td class="m">0c720 r-x</td><td class="m">0x0c720324</td><td>FETCH → x ✓</td><td>NO</td></tr>
-<tr><td class="m">00c8a|010</td><td class="m">00030 r--</td><td class="m">0x00030010</td><td>WRITE → w: <b>-</b></td><td class="F">YES</td></tr>
-<tr><td class="m">0ff2c|340</td><td class="m">da124 rw-</td><td class="m">0xda124340</td><td>FETCH → x: <b>-</b></td><td class="F">YES</td></tr>
-<tr><td class="m">00064|100</td><td>not in table</td><td>none</td><td>WRITE/READ (xor)</td><td class="F">YES</td></tr></table>
-Traps here: 00064 ≠ 00068; 0x00030 is also a <i>frame</i> number, so only search the VPN column.</div>
+0x01a8c340   mov 0x00074100, %ecx</pre>
+<table><tr><th>VA</th><th>Op</th><th>Lookup</th><th>PA</th><th>Fault</th></tr>
+<tr><td class="m">00074|384</td><td>FETCH</td><td class="m">0f320 r--</td><td class="m">0x0f320384</td><td class="F">YES: no x</td></tr>
+<tr><td class="m">0ff2c|010</td><td>WRITE/ READ (sub)</td><td class="m">012ab rw-</td><td class="m">0x012ab010</td><td>NO</td></tr>
+<tr><td class="m">01a8c|340</td><td>FETCH</td><td class="m">000d0 rwx</td><td class="m">0x000d0340</td><td>NO</td></tr>
+<tr><td class="m">00074|100</td><td>READ</td><td class="m">0f320 r--</td><td class="m">0x0f320100</td><td>NO</td></tr></table></div>
 </div>
 
 <div class="box flow">
