@@ -44,44 +44,54 @@
 <div class="page front">
 
 <div class="box flow">
-<h2>1. Q1 procedure: "Which outputs are possible?" <span class="tag">Q1</span></h2>
-<p><b>Input:</b> a C program with <code>fork()</code> and <code>printf</code>, and answer options A, B, C… (each is a list of printed lines).</p>
-<p class="step">STEP 1 — Build a process table by walking the code top to bottom.</p>
-<p>Start with one row: <b>P0</b> (the original), with its variables' starting values and an empty "prints" list. Then for each line of code, do what the table says, <b>only in the rows that actually execute that line</b>:</p>
-<table>
-<tr><th style="width:36%">Line you hit</th><th>What you do</th></tr>
-<tr><td><code>printf(...)</code> before any fork</td><td>Write the value in a <b>PREFIX</b> list (printed once, always first).</td></tr>
-<tr><td><code>p = fork();</code></td><td>For <b>every row alive right now</b>, add a new child row that is an exact copy (same variable values). Set <code>p = 0</code> in the new child row; set <code>p = child</code> (&gt;0) in the row that forked.</td></tr>
-<tr><td><code>if (p == 0) {…}</code></td><td>Body runs only in rows where that p is 0 (children of that fork).</td></tr>
-<tr><td><code>if (p != 0)</code>, <code>if (p &gt; 0)</code>, or the <code>else</code> of <code>p == 0</code></td><td>Body runs only in rows where that p is &gt;0 (the ones that called that fork).</td></tr>
-<tr><td><code>x = …</code>, <code>x *= 2</code>, <code>x++</code></td><td>Update x <b>only in the rows that execute it</b>. Other rows keep their own value.</td></tr>
-<tr><td><code>printf(x)</code> after a fork</td><td>Append the row's own current x to that row's prints list.</td></tr>
-<tr><td><code>exit()</code> / <code>return</code></td><td>That row stops. Cross it out; it runs no further lines.</td></tr>
-<tr><td><code>wait(NULL)</code></td><td>Put a <b>W</b> marker in that row's prints list at this point.</td></tr>
-<tr><td><code>for</code> loop</td><td>Unroll it: write each iteration out as separate lines, then apply the rules above.</td></tr></table>
-<p class="step">STEP 2 — Read off the answer pieces.</p>
+<h2>1. Q1: "Which outputs are possible?" <span class="tag">Q1</span></h2>
+<p class="key"><b>The whole idea:</b> after <code>fork()</code> there are two processes, parent and child. Each one prints <b>its own lines in its own order</b>. The OS can switch between them at any moment, so their lines can mix together in <b>any</b> way, but each process's own lines never swap order. That's the only "race".</p>
+
+<p class="step">STEP 1 — Before-fork lines go on top.</p>
+<p>Any <code>printf</code> above the <code>fork()</code> runs once (only one process exists yet). Its output is <b>always the first line(s)</b> of every possible output.</p>
+
+<p class="step">STEP 2 — Write two short lists: PARENT and CHILD.</p>
+<p>Go through the code <b>after</b> the fork. For each <code>printf</code>, write the printed value in the list of each process that runs that line:</p>
 <ul>
-<li><b>PREFIX</b> = the values printed before the first fork (in order).</li>
-<li><b>Columns</b> = each row's prints list. Number of processes = number of rows.</li>
-<li><b>Expected line count</b> = prefix length + total entries in all columns (don't count W).</li>
-<li><b>Expected tally</b> = how many times each value appears overall.</li>
+<li>No <code>if</code> around it → <b>both</b> lists.</li>
+<li>Inside <code>if (p != 0)</code> or <code>if (p &gt; 0)</code> → <b>PARENT</b> list only.</li>
+<li>Inside <code>if (p == 0)</code> → <b>CHILD</b> list only.</li>
 </ul>
-<p class="step">STEP 3 — Test every option with three checks (fail any → not possible).</p>
+<p>Use <b>each process's own value</b> of the variable. Both start with the value it had at the fork. A change inside <code>if (p != 0)</code> only happens in the parent; a change inside <code>if (p == 0)</code> only happens in the child.</p>
+
+<p class="step">STEP 3 — Shuffle the two lists like two decks of cards.</p>
+<p>Build an output by repeatedly taking the <b>top card from either deck</b>. You can switch decks whenever you want, but you can never skip a card or take one from the middle. Every output you can build this way is possible; nothing else is.</p>
+<table>
+<tr><th>Parent list</th><th>Child list</th><th>All possible orders after the before-fork lines</th></tr>
+<tr><td>P1</td><td>C1</td><td>P1 C1 · C1 P1 <b>(2 ways)</b></td></tr>
+<tr><td>P1, P2</td><td>C1</td><td>P1 P2 C1 · P1 C1 P2 · C1 P1 P2 <b>(3)</b></td></tr>
+<tr><td>P1, P2</td><td>C1, C2</td><td>P1 P2 C1 C2 · P1 C1 P2 C2 · P1 C1 C2 P2 · C1 P1 P2 C2 · C1 P1 C2 P2 · C1 C2 P1 P2 <b>(6)</b></td></tr></table>
+<p>Fill in the real values for P1, P2, C1, C2 and you have every possible output.</p>
+
+<p class="step">STEP 4 — Check each answer option.</p>
 <ol>
-<li><b>Line count:</b> the option has exactly the expected number of lines.</li>
-<li><b>Tally:</b> each value appears exactly the expected number of times.</li>
-<li><b>Order (strike-off):</b> the first lines must equal the PREFIX. Then go down the option one line at a time: find a column whose <b>top uncrossed entry</b> equals that line and cross it off. If no column's top entry matches → impossible.<br><b>W rule:</b> a column can't cross past its W until its child's column is fully crossed off.</li>
+<li>Do the top lines match the before-fork lines? If not → <b>not possible</b>. Cover them.</li>
+<li>In what's left, find the parent's lines <b>in order</b> (top to bottom) and cross them out.</li>
+<li>What's left over must be <b>exactly</b> the child's list, in order. Yes → <b>possible</b>. No, or a line is missing or extra → <b>not possible</b>. (If parent and child print the same value, try crossing out a different copy before giving up.)</li>
 </ol>
-<p class="key"><b>Shortcut:</b> if every column has only one entry and there is no W, step 3.3 always passes: any order is possible, so only line count and tally matter.</p>
-<div class="ex"><b>Example (last year's exam).</b>
+
+<p class="step">Only if you see these:</p>
+<ul>
+<li><code>wait(NULL)</code> in the parent: all of the child's lines come <b>before</b> the parent's lines that are after the wait.</li>
+<li><code>exit(0)</code> / <code>return</code> in the child: the child's list stops there.</li>
+<li>Two forks: 4 processes, 4 lists; shuffle all 4 decks the same way.</li>
+</ul>
+
+<div class="ex"><b>Example (this year's exam).</b>
 <pre>int foo = 11;
-printf("%d\n", foo);        // A
+printf("%d\n", foo);      // before fork
 pid_t p = fork();
-if (p != 0) foo *= 2;
-printf("%d\n", foo);        // B</pre>
-Step 1: line A runs in P0 only → PREFIX = [11]. fork → rows P0 (p&gt;0, foo 11) and C (p=0, foo 11). <code>if (p != 0)</code> → P0 only: foo = 22. Line B → P0 prints 22, C prints 11.<br>
-Step 2: PREFIX [11]; columns P0 = [22], C = [11]; 3 lines; tally 11×2, 22×1.<br>
-Step 3: options with 4 lines → out. Options starting with 22 → out (prefix is 11). Remaining 11 22 11 and 11 11 22 both strike off → <b>possible: those two (A and E)</b>.</div>
+if (p != 0) foo *= 2;     // parent only
+printf("%d\n", foo);      // both</pre>
+Step 1: before-fork → <b>11</b> on top.<br>
+Step 2: PARENT = [22] (its foo became 22). CHILD = [11] (its foo stayed 11).<br>
+Step 3: one card each → 2 ways: 22 then 11, or 11 then 22.<br>
+So the only possible outputs are <b>11, 22, 11</b> and <b>11, 11, 22</b> → circle <b>A</b> and <b>E</b>. Everything else either has 4 lines, starts with 22, or has two 22s.</div>
 </div>
 
 <div class="box flow">
