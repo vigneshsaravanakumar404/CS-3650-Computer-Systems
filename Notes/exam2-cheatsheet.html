@@ -8,28 +8,31 @@
   :root { --ink:#111; --mute:#555; --rule:#999; --hd:#1d3557; --tint:#eef2f7; --ok:#0a6b2e; --bad:#a4161a; }
   * { box-sizing: border-box; }
   html, body { margin:0; padding:0; background:#fff; color:var(--ink); }
-  body { font-family: Carlito, Calibri, "Liberation Sans", Arial, sans-serif; font-size: 7.05pt; line-height: 1.17; }
+  body { font-family: Carlito, Calibri, "Liberation Sans", Arial, sans-serif; font-size: 7.7pt; line-height: 1.2; }
   .page { width: 8.06in; height: 10.56in; overflow: hidden; columns: 3; column-gap: 0.11in; column-rule: 0.5px solid #ccc; column-fill: auto; page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   .box { border: 0.6px solid var(--rule); border-radius: 2px; padding: 2.5px 4px 3px; margin: 0 0 3.5px; break-inside: avoid; }
-  h2 { font-size: 8.3pt; margin: 0 0 2px; padding: 1px 3px; background: var(--hd); color: #fff; border-radius: 1.5px; }
-  h2 .tag { float: right; font-weight: normal; font-size: 6.6pt; opacity: .9; }
-  h3 { font-size: 7.3pt; margin: 3px 0 1px; color: var(--hd); }
+  .box.flow { break-inside: auto; }
+  h2 { break-after: avoid; }
+  tr, li, pre { break-inside: avoid; }
+  h2 { font-size: 9pt; margin: 0 0 2px; padding: 1px 3px; background: var(--hd); color: #fff; border-radius: 1.5px; }
+  h2 .tag { float: right; font-weight: normal; font-size: 6.8pt; opacity: .9; }
+  h3 { font-size: 8pt; margin: 3px 0 1px; color: var(--hd); }
   p { margin: 1px 0 2px; }
-  ol, ul { margin: 1px 0 2px; padding-left: 11px; }
-  li { margin: 0 0 1px; }
-  code, .m { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 6.15pt; }
-  pre { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 5.95pt; line-height: 1.15; margin: 1px 0 2px; padding: 2px 3px; background: var(--tint); border-radius: 2px; white-space: pre; overflow: hidden; }
+  ol, ul { margin: 1px 0 2px; padding-left: 12px; }
+  li { margin: 0 0 1.5px; }
+  code, .m { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 6.7pt; }
+  pre { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 6.5pt; line-height: 1.15; margin: 1px 0 2px; padding: 2px 3px; background: var(--tint); border-radius: 2px; white-space: pre; overflow: hidden; }
   table { border-collapse: collapse; width: 100%; margin: 1px 0 2px; }
-  th, td { border: 0.5px solid #aaa; padding: 0.5px 2px; vertical-align: top; text-align: left; }
+  th, td { border: 0.5px solid #aaa; padding: 0.6px 2px; vertical-align: top; text-align: left; }
   th { background: var(--tint); font-weight: bold; }
   .trap { background: #fdecea; border-left: 2px solid var(--bad); padding: 1px 3px; margin: 2px 0; }
   .key { background: #e8f4ec; border-left: 2px solid var(--ok); padding: 1px 3px; margin: 2px 0; }
+  .ex { background: #f6f6f6; border: 0.5px dashed #888; padding: 2px 3px; margin: 2px 0; }
   .T { color: var(--ok); font-weight: bold; }
   .F { color: var(--bad); font-weight: bold; }
-  td:first-child { white-space: nowrap; }
-  .tf td:first-child { width: 1%; }
-  .small { font-size: 6.5pt; color: var(--mute); }
+  .nw { white-space: nowrap; }
+  .step { font-weight: bold; color: var(--hd); }
 </style>
 </head>
 <body>
@@ -38,135 +41,118 @@
 <div class="page">
 
 <div class="box key" style="border-left:0.6px solid var(--rule)">
-<b>Last year's Exam 2 (60 min, 34 pts)</b> was exactly 3 questions, and the sheet follows that order. <b>Q1</b> fork "which outputs are possible" (10 pts) → boxes 1–3. <b>Q2</b> virtual→physical address table (12 pts) → boxes 4–6. <b>Q3</b> seven TRUE/FALSE statements on processes, threads, mutexes, fds, pipes (12 pts) → boxes 7–11. <b>Everything else</b> (TLB short answer, exec/redirection, cache, memory) → boxes 12–16.
+<b>Exam = 3 questions</b> (last year: 60 min, 34 pts). <b>Q1</b> fork "which outputs are possible?" → box 1. <b>Q2</b> virtual → physical address table → box 2. <b>Q3</b> seven TRUE/FALSE → boxes 3–4. Everything else → boxes 5+. Each box: the exact procedure, then one worked example.
 </div>
 
-<div class="box">
-<h2>1. fork(): "Which outputs are possible?" <span class="tag">Q1</span></h2>
-<ol>
-<li><b>Lines before the fork run once</b> (only the original process exists). Write them as a fixed "prefix" at the top.</li>
-<li><b>Draw the process tree.</b> Every process that reaches a <code>fork()</code> splits into two. fork returns <b>0 in the child</b> and <b>the child's PID (&gt;0) in the parent</b>. So <code>if (p != 0)</code> = parent only; <code>if (p == 0)</code> = child only.</li>
-<li><b>Trace each process on its own</b> with <b>its own copy of every variable</b>. A child starts with the values its parent had <i>at the moment of the fork</i>; after that, changes never cross between processes.</li>
-<li><b>Write one column per process</b> listing what it prints, in order.</li>
-<li><b>Ordering rules.</b> Inside one column the order is fixed. Between columns <b>any interleaving is possible</b>; the parent does NOT have to go first. Only a <code>wait()</code> (or a blocking pipe <code>read</code>) forces one process's output before another's.</li>
-<li><b>Test each option:</b> (a) <b>Line count</b>: total lines = prefix + all columns. Wrong number of lines → out. (b) <b>Value count</b>: each value must appear exactly as many times as your columns produce. (c) <b>Strike-off</b>: read the option top to bottom; each line must be the prefix line, or the <i>next unused</i> line at the top of some column.</li>
-</ol>
-<h3>Worked: last year's exam (print BEFORE fork)</h3>
-<pre>int foo = 11;
-printf("%d\n", foo);          // before fork
-pid_t p = fork();
-if (p != 0) foo *= 2;         // parent only
-printf("%d\n", foo);</pre>
-<table><tr><th>Prefix</th><th>Parent</th><th>Child</th></tr><tr><td>11</td><td>22</td><td>11</td></tr></table>
-<p>Possible: <b>11, 22, 11</b> or <b>11, 11, 22</b> (3 lines, first is 11, exactly one 22). Options: <span class="T">A</span> 11 11 22, <span class="T">E</span> 11 22 11. Out: B, D, F have 4 lines; C and G start with 22. <span class="small">Grading rubric: "11 printed once before fork", "11,22 after fork", "22,11 after fork", "22 printed only once".</span></p>
-<h3>Worked: same program with the first print AFTER the fork (Quiz P1 = last year's practice Q1)</h3>
-<table><tr><th>Parent</th><th>Child</th></tr><tr><td>11, 22</td><td>11, 11</td></tr></table>
-<p>4 lines: three 11s and one 22, and the 22 must come after at least one 11 (the parent's first). <span class="T">A</span> 11 22 11 11 · <span class="T">B</span> 11 11 22 11 · <span class="T">E</span> 11 11 11 22. Out: C (22 first), D and F (two 22s).</p>
-<h3>Worked: two forks (Quiz P2: x=1; child of fork 1 does x+1; child of fork 2 does x·10)</h3>
-<table><tr><th>Process</th><th>History</th><th>Prints</th></tr>
-<tr><td>Original</td><td>parent at both forks</td><td>1</td></tr>
-<tr><td>Child of fork 1</td><td>x=2, then parent at fork 2</td><td>2</td></tr>
-<tr><td>Child of fork 2 (from original)</td><td>1·10</td><td>10</td></tr>
-<tr><td>Child of fork 2 (from fork-1 child)</td><td>inherits 2, so 2·10</td><td>20</td></tr></table>
-<p><b>4 processes.</b> Every column has one line and nobody waits, so <b>any order</b> of {1, 2, 10, 20} works: <span class="T">A B C E</span>. D (two 2s) and F (two 1s) fail the value count.</p>
-</div>
-
-<div class="box">
-<h2>2. Likely Q1 twists, pre-solved</h2>
-<h3>Parent waits: <code>if (p != 0) { wait(NULL); foo *= 2; }</code>, then <code>printf</code> (first print after fork)</h3>
-<p>Parent column: 11, <i>wait</i>, 22. Child column: 11, 11. The wait forces <b>both child lines before the parent's 22</b>, but the parent's first 11 can still land anywhere before that. Possible: 11 11 11 22 only (all three 11s, then 22). Any option with 22 not last is out.</p>
-<h3>Child exits early: <code>if (p == 0) { printf("c\n"); exit(0); }</code> then <code>printf("p\n")</code></h3>
-<p>Child column: c. Parent column: p. The child never reaches the later lines. Both "c p" and "p c" are possible unless the parent waits first.</p>
-<h3>Fork in a loop: <code>for (i = 0; i &lt; 2; i++) { fork(); printf("%d\n", i); }</code></h3>
-<p>i=0: 2 processes print 0. i=1: each forks → 4 processes print 1. Output: two 0s and four 1s (6 lines). Each process prints its 0 before its 1, but a 1 from one process can come before a 0 from another.</p>
-<h3>Value printed before the change</h3>
-<p>If a variable changes in the parent <b>before</b> fork, the child inherits the changed value. If it changes <b>after</b>, only the changer sees it.</p>
-</div>
-
-<div class="box">
-<h2>3. Counting processes</h2>
-<ul>
-<li><b>n forks in a row, no conditions</b> → 2<sup>n</sup> processes. Loop <code>for(i&lt;n) fork();</code> → 2<sup>n</sup>. If the child <code>exit</code>s / <code>return</code>s inside <code>if (pid==0)</code> → only the parent keeps forking → <b>n+1</b>.</li>
-<li>A <code>printf</code> runs once per process that reaches it (before any fork: 1; after 1 fork: 2; after 2: 4). <code>fork() &amp;&amp; fork()</code> or <code>fork() || fork()</code> → 3 processes (short-circuit skips the 2nd fork in one of them).</li>
-</ul>
-</div>
-
-<div class="box">
-<h2>4. Virtual → physical address table <span class="tag">Q2</span></h2>
-<p><b>Setup.</b> Page = 4096 B = 2<sup>12</sup> → <b>offset = last 3 hex digits</b>, <b>VPN = first 5 hex digits</b>. <b>PA = PFN followed by the same offset.</b></p>
-<p><b>Rows.</b> Each instruction gives a <b>FETCH</b> row at its own address (needs <b>x</b>), then a row for its memory operand. A memory operand is a bare number with no <code>$</code>, or <code>(%reg)</code>. <code>$5</code> and <code>%eax</code> touch no memory.</p>
+<div class="box flow">
+<h2>1. Q1 procedure: "Which outputs are possible?" <span class="tag">Q1</span></h2>
+<p><b>Input:</b> a C program with <code>fork()</code> and <code>printf</code>, and answer options A, B, C… (each is a list of printed lines).</p>
+<p class="step">STEP 1 — Build a process table by walking the code top to bottom.</p>
+<p>Start with one row: <b>P0</b> (the original), with its variables' starting values and an empty "prints" list. Then for each line of code, do what the table says, <b>only in the rows that actually execute that line</b>:</p>
 <table>
-<tr><th>Instruction shape</th><th>Access</th><th>Needs</th></tr>
-<tr><td><code>mov MEM, %reg</code> / <code>add MEM, %reg</code> / <code>cmp</code></td><td>READ</td><td>r</td></tr>
-<tr><td><code>mov %reg, MEM</code></td><td>WRITE</td><td>w</td></tr>
-<tr><td><code>add/sub/and/or/inc %reg, MEM</code><br>(memory is the destination of math)</td><td><b>READ + WRITE</b><br>(write "WRITE/READ")</td><td>r and w</td></tr></table>
-<p><b>Fill each row:</b></p>
-<ol>
-<li>Find the VPN, comparing <b>all 5 digits</b>. Not in the table → <b>Fault YES, PA = none</b>.</li>
-<li>In the table → <b>write PA = PFN + offset</b>. Then check the permission letter(s) needed; any missing → <b>Fault YES</b>, otherwise NO. (Both answer keys wrote the PA even on permission faults. If the exam's instructions say "write none if it faults", follow the instructions.)</li>
-</ol>
-<h3>Worked: last year's exam</h3>
-<table><tr><th>VA</th><th>VPN→PFN perm</th><th>PA</th><th>Type</th><th>Fault</th></tr>
-<tr><td class="m">0x00074384</td><td class="m">00074→0f320 r--</td><td class="m">0x0f320384</td><td>FETCH</td><td class="F">YES (no x)</td></tr>
-<tr><td class="m">0x0ff2c010</td><td class="m">0ff2c→012ab rw-</td><td class="m">0x012ab010</td><td>WRITE/READ (<code>sub %ebx, MEM</code>)</td><td>NO</td></tr>
-<tr><td class="m">0x01a8c340</td><td class="m">01a8c→000d0 rwx</td><td class="m">0x000d0340</td><td>FETCH</td><td>NO</td></tr>
-<tr><td class="m">0x00074100</td><td class="m">00074→0f320 r--</td><td class="m">0x0f320100</td><td>READ (<code>mov MEM, %ecx</code>)</td><td>NO</td></tr></table>
-<h3>Worked: last year's practice / Quiz P3</h3>
-<table><tr><th>VA</th><th>VPN→PFN perm</th><th>PA</th><th>Type</th><th>Fault</th></tr>
-<tr><td class="m">0x00040324</td><td class="m">00040→0a501 r-x</td><td class="m">0x0a501324</td><td>FETCH</td><td>NO</td></tr>
-<tr><td class="m">0x00c8a010</td><td class="m">00c8a→000d0 rw-</td><td class="m">0x000d0010</td><td>READ</td><td>NO</td></tr>
-<tr><td class="m">0x00040340</td><td class="m">00040→0a501 r-x</td><td class="m">0x0a501340</td><td>FETCH</td><td>NO</td></tr>
-<tr><td class="m">0x00064100</td><td class="m">00064→0f320 r--</td><td class="m">0x0f320100</td><td>WRITE (quiz: <code>mov</code>) or WRITE/READ (practice: <code>add</code>)</td><td class="F">YES (no w)</td></tr></table>
-<h3>Worked: Quiz P4</h3>
-<table><tr><th>VA</th><th>VPN→PFN perm</th><th>PA</th><th>Type</th><th>Fault</th></tr>
-<tr><td class="m">0x00080f9c</td><td class="m">00080→2d4c1 r-x</td><td class="m">0x2d4c1f9c</td><td>FETCH</td><td>NO</td></tr>
-<tr><td class="m">0x0b3c2004</td><td class="m">0b3c2→1e07d r--</td><td class="m">0x1e07d004</td><td>READ</td><td>NO</td></tr>
-<tr><td class="m">0x00080fb0</td><td class="m">00080→2d4c1 r-x</td><td class="m">0x2d4c1fb0</td><td>FETCH</td><td>NO</td></tr>
-<tr><td class="m">0x0b3c4010</td><td class="m">0b3c<b>4</b>: not in table</td><td>none</td><td>WRITE</td><td class="F">YES (unmapped)</td></tr></table>
-<p class="trap"><b>Traps:</b> look-alike VPNs (0b3c<b>4</b> vs 0b3c3); FETCH from a page without <b>x</b> (<code>r--</code>, <code>rw-</code>) faults; WRITE to <code>r--</code>/<code>r-x</code> faults; a math op with a memory destination also needs <b>r</b>; the instruction address may sit on a different page from the one above it (0x01a8c340 is not 0x00074…).</p>
-</div>
-
-<div class="box">
-<h2>5. Q2 with a different page size or address width</h2>
-<ol>
-<li>offset bits = log<sub>2</sub>(page size): 256 B → 8, 1 KB → 10, 4 KB → 12, 8 KB → 13, 16 KB → 14, 64 KB → 16.</li>
-<li>If offset bits is a multiple of 4, the offset is the last (bits ÷ 4) hex digits: 256 B → last 2 digits, 64 KB → last 4.</li>
-<li>Otherwise <b>write the address in binary</b>, split off the low offset bits, and convert the VPN back to hex. Example: 8 KB pages, VA 0x00006A10 → binary …0110 1010 0001 0000; low 13 bits = 0 1010 0001 0000 = offset 0x0A10, VPN = 0x00006A10 &gt;&gt; 13 = 0x3. With PFN 0x5: PA = (0x5 &lt;&lt; 13) | 0x0A10 = 0xA000 + 0x0A10 = 0xAA10.</li>
-<li>VPN bits = address bits − offset bits; number of pages = 2<sup>VPN bits</sup>. Physical address bits = PFN bits + offset bits.</li>
-</ol>
-</div>
-
-<div class="box">
-<h2>6. Reading the assembly in Q2</h2>
+<tr><th style="width:36%">Line you hit</th><th>What you do</th></tr>
+<tr><td><code>printf(...)</code> before any fork</td><td>Write the value in a <b>PREFIX</b> list (printed once, always first).</td></tr>
+<tr><td><code>p = fork();</code></td><td>For <b>every row alive right now</b>, add a new child row that is an exact copy (same variable values). Set <code>p = 0</code> in the new child row; set <code>p = child</code> (&gt;0) in the row that forked.</td></tr>
+<tr><td><code>if (p == 0) {…}</code></td><td>Body runs only in rows where that p is 0 (children of that fork).</td></tr>
+<tr><td><code>if (p != 0)</code>, <code>if (p &gt; 0)</code>, or the <code>else</code> of <code>p == 0</code></td><td>Body runs only in rows where that p is &gt;0 (the ones that called that fork).</td></tr>
+<tr><td><code>x = …</code>, <code>x *= 2</code>, <code>x++</code></td><td>Update x <b>only in the rows that execute it</b>. Other rows keep their own value.</td></tr>
+<tr><td><code>printf(x)</code> after a fork</td><td>Append the row's own current x to that row's prints list.</td></tr>
+<tr><td><code>exit()</code> / <code>return</code></td><td>That row stops. Cross it out; it runs no further lines.</td></tr>
+<tr><td><code>wait(NULL)</code></td><td>Put a <b>W</b> marker in that row's prints list at this point.</td></tr>
+<tr><td><code>for</code> loop</td><td>Unroll it: write each iteration out as separate lines, then apply the rules above.</td></tr></table>
+<p class="step">STEP 2 — Read off the answer pieces.</p>
 <ul>
-<li>AT&amp;T order is <code>op source, destination</code>. Data flows left → right.</li>
-<li><code>$0x10</code> = a constant. <code>0x00c8a010</code> (no $) = the memory at that address. <code>(%rax)</code> = memory at the address held in rax; <code>8(%rbp)</code> = memory at rbp+8.</li>
-<li><code>%eax</code>, <code>%ebx</code>, <code>%ecx</code> are registers: no memory access, so no row.</li>
-<li>The left-column number is where the instruction itself lives, which is the FETCH row. <code>...</code> between lines means the next instruction can be on a totally different page.</li>
+<li><b>PREFIX</b> = the values printed before the first fork (in order).</li>
+<li><b>Columns</b> = each row's prints list. Number of processes = number of rows.</li>
+<li><b>Expected line count</b> = prefix length + total entries in all columns (don't count W).</li>
+<li><b>Expected tally</b> = how many times each value appears overall.</li>
 </ul>
-</div>
-
-<div class="box">
-<h2>7. Q3 TRUE/FALSE: how to attack it <span class="tag">Q3</span></h2>
+<p class="step">STEP 3 — Test every option with three checks (fail any → not possible).</p>
 <ol>
-<li><b>Wording:</b> "always / never / will / must" is TRUE only if <b>every</b> possible schedule does it. Find one bad schedule → FALSE. "could / may / possible" is TRUE if <b>one</b> schedule does it.</li>
-<li><b>For thread programs, mark three things on the code:</b> (a) every shared variable (globals, heap) and whether <b>each</b> access is between lock/unlock of the <b>same</b> mutex; (b) every <code>lock</code> and its matching <code>unlock</code> on every path; (c) which threads are <code>pthread_join</code>ed <b>before main returns</b>.</li>
-<li><b>Try the two extreme schedules:</b> a new thread runs <i>immediately</i> when created, or <i>not at all</i> until main returns.</li>
-<li>General statements ("Threads share a heap") → look them up in box 9.</li>
+<li><b>Line count:</b> the option has exactly the expected number of lines.</li>
+<li><b>Tally:</b> each value appears exactly the expected number of times.</li>
+<li><b>Order (strike-off):</b> the first lines must equal the PREFIX. Then go down the option one line at a time: find a column whose <b>top uncrossed entry</b> equals that line and cross it off. If no column's top entry matches → impossible.<br><b>W rule:</b> a column can't cross past its W until its child's column is fully crossed off.</li>
 </ol>
+<p class="key"><b>Shortcut:</b> if every column has only one entry and there is no W, step 3.3 always passes: any order is possible, so only line count and tally matter.</p>
+<div class="ex"><b>Example (last year's exam).</b>
+<pre>int foo = 11;
+printf("%d\n", foo);        // A
+pid_t p = fork();
+if (p != 0) foo *= 2;
+printf("%d\n", foo);        // B</pre>
+Step 1: line A runs in P0 only → PREFIX = [11]. fork → rows P0 (p&gt;0, foo 11) and C (p=0, foo 11). <code>if (p != 0)</code> → P0 only: foo = 22. Line B → P0 prints 22, C prints 11.<br>
+Step 2: PREFIX [11]; columns P0 = [22], C = [11]; 3 lines; tally 11×2, 22×1.<br>
+Step 3: options with 4 lines → out. Options starting with 22 → out (prefix is 11). Remaining 11 22 11 and 11 11 22 both strike off → <b>possible: those two (A and E)</b>.</div>
 </div>
 
-<div class="box">
-<h2>8. More OS facts that show up as T/F</h2>
+<div class="box flow">
+<h2>2. Q2 procedure: virtual → physical table <span class="tag">Q2</span></h2>
+<p><b>Input:</b> a page table (VPN, PFN, permissions) and a few instructions, each with its address on the left. 4096-byte pages: <b>offset = last 3 hex digits, VPN = first 5</b>.</p>
+<p class="step">STEP 1 — Make the rows. For each instruction, in order:</p>
 <ul>
-<li><b>Process states:</b> Running, Ready (could run, waiting for the CPU), Blocked (waiting on I/O, a pipe, or <code>wait</code>), Terminated. A blocked process uses no CPU.</li>
-<li><b>Context switch:</b> the OS saves the running process's registers into its kernel struct (PCB) and loads another's. The OS gets control back through the <b>timer interrupt</b>, system calls, and I/O.</li>
-<li><b>System call:</b> a trap from user mode (ring 3) into the kernel (ring 0); syscall number in <code>%rax</code>, result returned in <code>%rax</code>. <code>printf</code> is a library function that eventually calls <code>write</code>.</li>
-<li><b>Page fault</b> is not an error by itself: the OS loads the page and re-runs the instruction. Only an invalid or forbidden access becomes a segfault (SIGSEGV).</li>
-<li>The same virtual address in two processes can map to different physical frames. After fork, read-only pages (code, libraries) can be shared.</li>
-<li><code>lseek(fd, off, SEEK_SET|SEEK_CUR|SEEK_END)</code> moves the offset. <code>O_APPEND</code> makes every write go to the end; <code>O_TRUNC</code> empties the file on open.</li>
-<li><b>Hard link</b>: second name for the same inode (data survives deleting one name). <b>Symlink</b>: points at a path (dangles if the target is deleted).</li>
+<li><b>Row 1</b>: the left-column address. Type = <b>FETCH</b>.</li>
+<li><b>Row 2</b>: only if an operand is a <b>bare hex number with no $</b> (or <code>(%reg)</code>). Type comes from this table. <code>$0x10</code> is a constant and <code>%eax</code> is a register: no row for those.</li>
 </ul>
+<table>
+<tr><th>The instruction looks like</th><th>Type to write</th><th>Needs</th></tr>
+<tr><td><code>mov 0xNUM, %reg</code> (memory on the LEFT)</td><td>READ</td><td>r</td></tr>
+<tr><td><code>add/sub/cmp 0xNUM, %reg</code></td><td>READ</td><td>r</td></tr>
+<tr><td><code>mov %reg, 0xNUM</code> (memory on the RIGHT)</td><td>WRITE</td><td>w</td></tr>
+<tr><td><code>add/sub/and/or/xor %reg, 0xNUM</code>, <code>inc/dec 0xNUM</code> (math INTO memory)</td><td>WRITE/READ</td><td>r and w</td></tr>
+<tr><td>the instruction's own address</td><td>FETCH</td><td>x</td></tr></table>
+<p class="step">STEP 2 — For each row, fill the physical address.</p>
+<ol>
+<li>Write the VA as 8 hex digits (add leading zeros). Draw a bar after digit 5: <code>0x00074|384</code>.</li>
+<li>Search the VPN column for the left part, <b>matching all 5 digits</b> (0b3c<b>4</b> ≠ 0b3c<b>3</b>).</li>
+<li><b>Not found</b> → physical address = <b>none</b>, Fault = <b>YES</b>. This row is done.</li>
+<li><b>Found</b> → physical address = <b>PFN digits + the same last 3 digits</b>: <code>0x0f320|384</code>.</li>
+</ol>
+<p class="step">STEP 3 — Fill the Fault column (found rows only).</p>
+<p>Take the "Needs" letter(s) from step 1. Look at that page's permission string, positions <b>r w x</b>. If any needed position is <b>-</b> → Fault <b>YES</b>, else <b>NO</b>. <b>Keep the physical address</b> you wrote even when it faults (both answer keys did this). Judge every row on its own, even after an earlier fault.</p>
+<p class="trap">If the exam's own instructions say "write none if the access faults", follow the exam instead. The two trap faults: FETCH from a page with no x (<code>r--</code>, <code>rw-</code>), and WRITE or WRITE/READ to a page with no w (<code>r--</code>, <code>r-x</code>).</p>
+<div class="ex"><b>Example (last year's exam).</b> Table: 00074→0f320 <code>r--</code>, 0ff2c→012ab <code>rw-</code>, 01a8c→000d0 <code>rwx</code>.<br>
+Code: <code>0x00074384  sub %ebx, 0x0ff2c010</code> and <code>0x01a8c340  mov 0x00074100, %ecx</code>.
+<table><tr><th>VA</th><th>PA</th><th>Type</th><th>Fault</th><th>Why</th></tr>
+<tr><td class="m">0x00074384</td><td class="m">0x0f320384</td><td>FETCH</td><td class="F">YES</td><td>no x</td></tr>
+<tr><td class="m">0x0ff2c010</td><td class="m">0x012ab010</td><td>WRITE/READ</td><td>NO</td><td>math into mem; r+w ok</td></tr>
+<tr><td class="m">0x01a8c340</td><td class="m">0x000d0340</td><td>FETCH</td><td>NO</td><td>x ok</td></tr>
+<tr><td class="m">0x00074100</td><td class="m">0x0f320100</td><td>READ</td><td>NO</td><td>mem on left; r ok</td></tr></table></div>
+</div>
+
+<div class="box flow">
+<h2>3. Q3 procedure: TRUE/FALSE <span class="tag">Q3</span></h2>
+<p><b>Input:</b> a program (threads, or fork + files/pipes) and 7 statements.</p>
+<p class="step">STEP 1 — Mark up the program before reading any statement.</p>
+<ul>
+<li><b>Threads:</b> circle every global/heap variable. For each access, write "L" if it is between <code>lock(&amp;m)</code> and <code>unlock(&amp;m)</code> of the same mutex, else "NO LOCK". List every <code>pthread_create</code> and tick the ones that are <code>pthread_join</code>ed <b>before main returns</b>. Pair every <code>lock</code> with its <code>unlock</code> on every path.</li>
+<li><b>fork + fd:</b> note whether the fd was opened <b>before</b> the fork (→ shared offset) and where every <code>wait</code> is.</li>
+<li><b>Pipes:</b> after the fork, write "parent: r, w / child: r, w", then cross out each end as it is closed (an <code>exit</code> or <code>return</code> crosses out all of that process's ends).</li>
+</ul>
+<p class="step">STEP 2 — Sort the statement.</p>
+<ul>
+<li><b>General fact</b> (doesn't mention the program, e.g. "Threads share a heap") → look it up in box 4.</li>
+<li><b>About the program</b> → step 3.</li>
+</ul>
+<p class="step">STEP 3 — Statement about the program: find the right row.</p>
+<table>
+<tr><th style="width:38%">If the statement says…</th><th>Do this</th></tr>
+<tr><td>"<b>always</b> / <b>never</b> / <b>will</b> / <b>must</b>…"</td><td>Try to break it with one schedule (see "schedules to try" below). If you can → <span class="F">FALSE</span>. If nothing breaks it → <span class="T">TRUE</span>.</td></tr>
+<tr><td>"<b>could</b> / <b>may</b> / <b>possible</b>…"</td><td>Find one schedule where it happens → <span class="T">TRUE</span>. None exists → <span class="F">FALSE</span>.</td></tr>
+<tr><td>"always prints [exact number]" with threads</td><td>Any "NO LOCK" write to that variable, or any unjoined thread → <span class="F">FALSE</span>.</td></tr>
+<tr><td>"all threads complete / finish"</td><td>Any thread not joined before main returns → <span class="F">FALSE</span> (main's return kills it).</td></tr>
+<tr><td>"may deadlock / get stuck" (or "never deadlocks")</td><td>Look for: a lock with no unlock on some path (early <code>return</code>, <code>break</code>), the same thread locking a mutex it already holds, or two mutexes locked in opposite orders. Found → may deadlock. None → never deadlocks.</td></tr>
+<tr><td>Parent/other process prints a variable the child changed</td><td>Use the parent's own value (copies) → the child's change doesn't show.</td></tr>
+<tr><td>"…reads the same bytes" (fd opened before fork)</td><td>Shared offset → the second reader gets the <b>next</b> bytes → <span class="F">FALSE</span>.</td></tr>
+<tr><td>"X is always printed before Y" (two processes)</td><td>A <code>wait()</code> before Y (in Y's process) → <span class="T">TRUE</span>; otherwise <span class="F">FALSE</span>.</td></tr>
+<tr><td>"…would hang" / "read never returns 0"</td><td>Look at your pipe ends: if any process that's still alive (especially the reader) still holds a <b>w</b> → hangs / never 0. All w crossed out → reader gets 0.</td></tr>
+<tr><td>"read returns N" / "loop runs once"</td><td>read returns what's already in the pipe. Data written in one <code>write</code> → can come back whole. Several writes → could come back in pieces, so "exactly once" → <span class="F">FALSE</span>.</td></tr></table>
+<p><b>Schedules to try</b> (to break "always" or find a "could"): (a) a new thread/child runs <b>completely, immediately</b> when created; (b) it does <b>not run at all</b> until main/the parent has finished; (c) the reader runs <b>between</b> two writes.</p>
+<div class="ex"><b>Example (last year's exam).</b> <code>morker</code>: lock; if (moo &gt; 1000) print "meh!"; unlock. main: create t1; loop 2000× {lock; moo++; unlock}; create t2; join t1; return.<br>
+Mark-up: moo is always locked; t1 joined, <b>t2 not</b>; every lock has an unlock.<br>
+(a) "Always prints meh! at least once" → schedule (a) for t1 (runs while moo = 0, no print) + schedule (b) for t2 (main returns first) → nothing printed → <span class="F">FALSE</span>.<br>
+(d) "Mutex may cause it to get stuck" → no deadlock pattern → <span class="F">FALSE</span>.<br>
+(f) "Possible to print meh! only once" → t1 early (no print), t2 runs before main returns (moo = 2000, prints) → <span class="T">TRUE</span>.<br>
+(b) exec frees heap <span class="T">T</span>, (c) threads share heap <span class="T">T</span>, (e) failed fork returns −1 in both <span class="F">F</span>, (g) child dies with parent <span class="F">F</span> → all from box 4.</div>
 </div>
 
 </div>
@@ -174,162 +160,113 @@ printf("%d\n", foo);</pre>
 <!-- ======================= BACK ======================= -->
 <div class="page">
 
-<div class="box">
-<h2>9. Fact bank for T/F statements</h2>
+<div class="box flow">
+<h2>4. Q3 lookup: general statements → answer <span class="tag">Q3</span></h2>
+<p>Find the statement's topic, match the claim, write the answer. The reason column is what makes it true or false.</p>
 <h3>fork / processes</h3>
-<ul>
-<li>fork returns 0 to the child and the child's PID to the parent. <b>On failure no child exists</b>; −1 is returned only in the parent.</li>
-<li>The child gets <b>copies</b> of globals, stack, heap and local arrays. Processes do <b>not</b> share a stack, globals or heap; one process's changes are invisible to the other.</li>
-<li>The child inherits copies of the <b>open fds</b>, which point to the <b>same open file</b>, so parent and child <b>share the file offset</b>. (So "shares open files AND globals" is FALSE: files yes, globals no.)</li>
-<li><code>close(fd)</code> closes only the caller's copy. If the parent closes, the child's <code>read</code> still works.</li>
-<li><b>When a parent dies, its children keep running</b> (orphans are adopted by init / PID 1). A child that exited but wasn't <code>wait</code>ed for is a zombie.</li>
-<li><code>wait(NULL)</code> blocks until a child ends, so the child's output comes first.</li>
-<li><b>exec replaces the whole address space</b> (code, data, heap released, stack); same PID; <b>open fds stay open</b>; never returns on success.</li>
-<li><code>exit()</code> or returning from <code>main</code> ends the process and closes all its fds.</li>
-</ul>
-<h3>threads</h3>
-<ul>
-<li>Threads of one process <b>share</b> globals, heap, code and open fds. Each thread has its <b>own stack and registers</b>.</li>
-<li><b>Returning from <code>main</code> (or <code>exit</code>) kills every thread</b>, finished or not. A thread that isn't joined may never run or may stop halfway → "all threads always complete" FALSE.</li>
-<li><code>pthread_join(t)</code> waits for <b>t only</b>. <code>pthread_create</code> doesn't mean the thread has run yet.</li>
-<li><b>Data race:</b> two or more threads touch the same variable, at least one writes, and they don't all hold the same lock. <code>x++</code> / <code>x += 2</code> is read-modify-write, so updates get lost and the final value is unpredictable.</li>
-<li>A mutex only protects code that actually locks it. Main holding a lock does nothing for threads that never lock it.</li>
-</ul>
-<h3>deadlock</h3>
-<ul>
-<li>"May get stuck": look for a <code>lock</code> with no <code>unlock</code> on some path (e.g. an early <code>return</code>), a thread locking a mutex it already holds, or two mutexes locked in opposite orders by two threads. None of these → no deadlock.</li>
-<li>Deadlock needs all four: mutual exclusion, hold-and-wait, no preemption, circular wait. Fix: always lock in one fixed order.</li>
-</ul>
-<h3>pipes</h3>
-<ul>
-<li><code>pipe(fds)</code>: <b>fds[0] = read end, fds[1] = write end</b>. After a fork, both processes hold both ends.</li>
-<li><code>read</code> returns as soon as <b>any</b> data is there (up to the count). It does not wait to fill the buffer or for EOF. Separate writes ("ab", "cde") can come back as one read or several.</li>
-<li>An empty pipe <b>blocks</b> the reader while any write end is open anywhere. <code>read</code> returns <b>0 (EOF)</b> only when <b>every</b> copy of fds[1] in every process is closed (explicitly or by exit).</li>
-<li><b>Hang check:</b> a reader looping until EOF hangs if it (or any other live process) still holds fds[1].</li>
-<li>Bytes are consumed once read. The reader's <code>buf</code> is in its own memory. Assume the pipe buffer is big enough, so writers don't block.</li>
-</ul>
-<h3>files</h3>
-<ul>
-<li><code>open</code> returns the <b>lowest free fd</b> (0 stdin, 1 stdout, 2 stderr, so usually 3). <code>read</code> returns bytes read (may be fewer than asked), <b>0 at EOF</b>, −1 on error; it doesn't add <code>'\0'</code>.</li>
-<li>Two separate <code>open()</code>s of the same file have <b>independent</b> offsets; only fork / dup share one.</li>
-</ul>
+<table>
+<tr><th>Statement claims…</th><th>Ans</th><th>Because</th></tr>
+<tr><td>Parent and child share globals / stack / heap</td><td class="F">F</td><td>Child gets <b>copies</b>; changes don't cross.</td></tr>
+<tr><td>Processes don't share a stack</td><td class="T">T</td><td>Each has its own copy.</td></tr>
+<tr><td>Child inherits / shares open files (fds)</td><td class="T">T</td><td>fd table copied; both point to the same open file.</td></tr>
+<tr><td>Forked child shares open files AND globals</td><td class="F">F</td><td>Files yes, globals no.</td></tr>
+<tr><td>Parent and child share the file offset</td><td class="T">T</td><td>Same open file description (fd opened before fork).</td></tr>
+<tr><td>One process closing an fd makes the other's read/write fail</td><td class="F">F</td><td><code>close</code> only removes the caller's copy.</td></tr>
+<tr><td>fork returns 0 to child, child's PID to parent</td><td class="T">T</td><td>Definition.</td></tr>
+<tr><td>Failed fork returns −1 in parent AND child</td><td class="F">F</td><td>No child is created; −1 in the parent only.</td></tr>
+<tr><td>Child is killed when its parent terminates</td><td class="F">F</td><td>It becomes an orphan, adopted by init (PID 1).</td></tr>
+<tr><td><code>wait(NULL)</code> makes the parent pause until a child ends</td><td class="T">T</td><td>So the child's output comes first.</td></tr>
+<tr><td>exec frees/releases the old heap (and memory)</td><td class="T">T</td><td>exec replaces the whole address space.</td></tr>
+<tr><td>Open fds stay open after exec / exec keeps PID</td><td class="T">T</td><td>Only memory is replaced (why redirection works).</td></tr>
+<tr><td>Code after a successful exec runs</td><td class="F">F</td><td>exec only returns if it failed.</td></tr>
+<tr><td><code>exit</code> / returning from main closes the process's fds</td><td class="T">T</td><td>All of them, including pipe ends.</td></tr></table>
+<h3>threads / mutexes</h3>
+<table>
+<tr><th>Statement claims…</th><th>Ans</th><th>Because</th></tr>
+<tr><td>Threads share a heap / globals / open files</td><td class="T">T</td><td>One address space per process.</td></tr>
+<tr><td>Threads do NOT share globals</td><td class="F">F</td><td>They do.</td></tr>
+<tr><td>Threads share a stack</td><td class="F">F</td><td>Each thread has its own stack and registers.</td></tr>
+<tr><td>Returning from main lets the other threads finish</td><td class="F">F</td><td>It ends the process and kills every thread.</td></tr>
+<tr><td><code>pthread_join(t1)</code> waits for all threads</td><td class="F">F</td><td>Only t1.</td></tr>
+<tr><td>A created thread runs before the next line of main</td><td class="F">F</td><td>Scheduler decides; it may run later or never.</td></tr>
+<tr><td><code>x++</code> / <code>x += 2</code> is atomic</td><td class="F">F</td><td>Load, add, store: updates can be lost.</td></tr>
+<tr><td>Locking a mutex in main protects variables in threads that never lock it</td><td class="F">F</td><td>A lock only matters to code that also locks it.</td></tr>
+<tr><td>Deadlock needs mutual exclusion, hold-and-wait, no preemption, circular wait</td><td class="T">T</td><td>All four; fix by locking in one fixed order.</td></tr></table>
+<h3>pipes / files</h3>
+<table>
+<tr><th>Statement claims…</th><th>Ans</th><th>Because</th></tr>
+<tr><td><code>fds[0]</code> is the read end, <code>fds[1]</code> the write end</td><td class="T">T</td><td>Like stdin 0, stdout 1.</td></tr>
+<tr><td>read waits until the buffer is full / until EOF</td><td class="F">F</td><td>Returns as soon as any data is there.</td></tr>
+<tr><td>read returns 0 when all write ends (all processes) are closed</td><td class="T">T</td><td>That's EOF.</td></tr>
+<tr><td>Bytes read into buf are visible to the other process</td><td class="F">F</td><td>Separate memory.</td></tr>
+<tr><td>Two writes are always read back separately</td><td class="F">F</td><td>Pipes keep no boundaries.</td></tr>
+<tr><td><code>open</code> returns the lowest unused fd</td><td class="T">T</td><td>0, 1, 2 taken → usually 3.</td></tr>
+<tr><td>Two separate <code>open()</code> calls share an offset</td><td class="F">F</td><td>Only fork / dup share one.</td></tr></table>
 </div>
 
 <div class="box">
-<h2>10. Thread race outcomes (if asked "what can it print?")</h2>
-<ul>
-<li><code>x++</code> is three steps: load x into a register, add 1, store x. Two threads each doing one unlocked <code>x++</code> from 0 can end with <b>1 or 2</b> (both load 0 before either stores).</li>
-<li>Two threads each looping <code>x++</code> N times without a lock: final x is anything from about 2 up to 2N; never more than 2N. With a mutex around the <code>x++</code>: always exactly 2N.</li>
-<li>Thread print order is unpredictable unless join / lock / condition variable forces it. A thread printing after <code>pthread_create</code> may come before or after main's next line.</li>
-<li><b>Semaphore:</b> <code>sem_wait</code> decrements (blocks at 0), <code>sem_post</code> increments; initial value 1 = mutex, 0 = "wait until signaled".</li>
-<li><b>Condition variable:</b> <code>while (!ready) pthread_cond_wait(&amp;cv, &amp;m);</code> releases m while asleep, re-locks on wake; always a <b>while</b>, never an if.</li>
-</ul>
+<h2>5. TLB short answer (write this, in order)</h2>
+<p><b>Why it helps:</b> "The TLB is a small, fast cache in the MMU holding recent <b>virtual page → physical frame translations</b>. Page tables live in main memory, so without it every load/store needs an <b>extra memory access</b> to read the page-table entry. A TLB hit translates inside the MMU, <b>minimizing translation time and memory accesses</b>. Hits are common because of <b>locality</b>."</p>
+<p><b>TLB miss then page fault:</b> "(1) TLB miss → the MMU <b>walks the page table</b> in memory. (2) The entry's <b>valid bit is 0</b> (page on disk) → <b>page fault exception</b> → OS handler runs. (3) OS picks a free frame or <b>evicts a victim</b> (writes it to disk if dirty) and <b>reads the page in from disk</b>. (4) OS <b>updates the page-table entry</b> (valid, new frame) and the TLB. (5) Returns and <b>restarts the faulting instruction</b>. An invalid address or permission violation → <b>SIGSEGV</b> instead."</p>
 </div>
 
 <div class="box">
-<h2>11. Worked T/F sets (reason in a few words)</h2>
-<h3>Last year's exam: <code>morker</code> locks, prints "meh!" if moo&gt;1000, unlocks. main: create t1; loop 2000× {lock; moo++; unlock}; create t2; join t1 only; return</h3>
-<table class="tf">
-<tr><td><span class="F">a F</span></td><td>"Always prints meh! at least once": t1 can run while moo ≤ 1000 (prints nothing), and t2 isn't joined, so main can return before t2 runs.</td></tr>
-<tr><td><span class="T">b T</span></td><td>exec releases the old heap (whole address space replaced).</td></tr>
-<tr><td><span class="T">c T</span></td><td>Threads share a heap.</td></tr>
-<tr><td><span class="F">d F</span></td><td>"Mutex may cause it to get stuck": every lock has an unlock on every path.</td></tr>
-<tr><td><span class="F">e F</span></td><td>Failed fork: −1 only in the parent; there is no child.</td></tr>
-<tr><td><span class="T">f T</span></td><td>"Possible to print meh! only once": t2 sees moo = 2000 and prints, t1 ran early and didn't.</td></tr>
-<tr><td><span class="F">g F</span></td><td>Child is not killed when its parent dies; init adopts it.</td></tr></table>
-<h3>Last year's practice: <code>doer</code> loops <code>bar += 2</code> until 1,000,000 with NO lock; main locks <code>bock</code>, creates t1, t2, joins t1 only, unlocks, prints bar</h3>
-<table class="tf">
-<tr><td><span class="F">a F</span></td><td>"Always prints 1000000": race on bar (doer never locks), and t2 isn't joined.</td></tr>
-<tr><td><span class="T">b T</span></td><td>Processes don't share a stack.</td></tr>
-<tr><td><span class="F">c F</span></td><td>Forked child shares open files but NOT globals.</td></tr>
-<tr><td><span class="F">d F</span></td><td>Threads DO share globals.</td></tr>
-<tr><td><span class="F">e F</span></td><td>t2 isn't joined; main's return kills it.</td></tr>
-<tr><td><span class="T">f T</span></td><td>Only main locks/unlocks bock, once each → no deadlock.</td></tr>
-<tr><td><span class="F">g F</span></td><td>Parent's close doesn't affect the child's fd.</td></tr></table>
-<h3>This year Q1: x=10, fd opened, fork; child x+=5, reads 4 B, prints, exits; parent waits, reads 4 B, prints</h3>
-<table class="tf">
-<tr><td><span class="F">a F</span></td><td>Parent prints 10 (child's x+=5 is a copy).</td></tr>
-<tr><td><span class="T">b T</span></td><td>Child prints 15.</td></tr>
-<tr><td><span class="F">c F</span></td><td>Shared offset: parent gets bytes 5–8, not the same 4.</td></tr>
-<tr><td><span class="T">d T</span></td><td>Same open file → same offset.</td></tr>
-<tr><td><span class="T">e T</span></td><td><code>wait</code> before the parent prints.</td></tr>
-<tr><td><span class="F">f F</span></td><td>Own stacks.</td></tr>
-<tr><td><span class="F">g F</span></td><td>Child's close affects only the child.</td></tr></table>
-<h3>This year Q2: child closes fds[1], reads up to 8, prints total; parent closes fds[0], writes "abc", closes fds[1], waits, prints total</h3>
-<table class="tf">
-<tr><td><span class="T">a T</span></td><td>One write of 3 → read returns 3.</td></tr>
-<tr><td><span class="F">b F</span></td><td>Parent's total stays 0.</td></tr>
-<tr><td><span class="T">c T</span></td><td>Parent waits before printing.</td></tr>
-<tr><td><span class="T">d T</span></td><td>Without the parent's close, read still returns the 3 available bytes.</td></tr>
-<tr><td><span class="F">e F</span></td><td>Each process has its own fd table.</td></tr>
-<tr><td><span class="T">f T</span></td><td>Both write ends closed → a 2nd read returns 0.</td></tr></table>
-<h3>This year Q3: child writes "ab" then "cde", exits; parent closes fds[1], reads until 0, prints total, waits</h3>
-<table class="tf">
-<tr><td><span class="T">a T</span></td><td>Reads until EOF → 5.</td></tr>
-<tr><td><span class="F">b F</span></td><td>Could take 1 or 2 data reads (plus the final 0).</td></tr>
-<tr><td><span class="T">c T</span></td><td>Without line 11 the parent holds a write end → hang.</td></tr>
-<tr><td><span class="F">d F</span></td><td><code>exit</code> closes the child's write end.</td></tr>
-<tr><td><span class="F">e F</span></td><td>Parent's buf is its own memory.</td></tr>
-<tr><td><span class="T">f T</span></td><td>Wait first, then read all 5.</td></tr>
-<tr><td><span class="T">g T</span></td><td>Read between the writes returns just "ab".</td></tr></table>
+<h2>6. Redirection / pipeline: what the child does</h2>
+<table>
+<tr><th>Input</th><th>Child does, before <code>execvp(argv[0], argv)</code></th></tr>
+<tr><td><code>cmd &gt; out</code></td><td><code>fd = open(out, O_WRONLY|O_CREAT|O_TRUNC, 0644); dup2(fd, 1); close(fd);</code></td></tr>
+<tr><td><code>cmd &lt; in</code></td><td><code>fd = open(in, O_RDONLY); dup2(fd, 0); close(fd);</code></td></tr>
+<tr><td><code>a | b</code></td><td><code>pipe(p)</code> in the parent, fork twice. a: <code>dup2(p[1], 1)</code>. b: <code>dup2(p[0], 0)</code>. <b>Every process (including the parent) closes both p[0] and p[1]</b>, else b never gets EOF.</td></tr></table>
+<p><b>"Where does this printf go?"</b> Draw fd → target per process (0 keyboard, 1 terminal, 2 terminal). <code>open</code>/<code>dup</code> take the lowest free number, <code>close</code> frees one, <code>dup2(a,b)</code> points b at a's target, fork copies the table, exec keeps it. The answer is whatever <b>fd 1</b> points to in that process.</p>
+<p><code>dup2(a, b)</code> closes b first. exec names: <b>l</b> = args listed, <b>v</b> = array, <b>p</b> = search PATH. <code>cd</code> and <code>exit</code> must be shell built-ins.</p>
 </div>
 
 <div class="box">
-<h2>12. TLB / page fault short answer <span class="tag">Quiz P5</span></h2>
-<p><b>Why the TLB helps.</b> "The TLB is a small, fast hardware cache inside the MMU holding recently used <b>VPN → physical frame translations</b> (page-table entries with valid and permission bits). Page tables live in main memory, so without a TLB every load or store needs an <b>extra memory access</b> to read the page-table entry (2 accesses instead of 1). A TLB hit translates inside the MMU, <b>minimizing translation time and memory accesses</b>. Hits are common because of <b>locality</b>: programs reuse the same few pages."</p>
-<p><b>TLB miss then page fault.</b> "(1) The VPN is not in the TLB, so the MMU <b>walks the page table</b> in memory. (2) The entry's <b>valid bit is 0</b> (page not in RAM, e.g. swapped to disk), so the CPU raises a <b>page-fault exception</b> and jumps to the OS handler. (3) The OS takes a free frame or <b>evicts a victim page</b> (writing it to disk if modified) and <b>reads the page in from disk</b>. (4) The OS <b>updates the page-table entry</b> (valid = 1, new frame) and the translation goes into the TLB. (5) The handler returns and the <b>faulting instruction is restarted</b>, which now succeeds. An invalid address or a permission violation instead gets <b>SIGSEGV</b> (segfault)."</p>
-</div>
-
-<div class="box">
-<h2>13. exec, dup2, redirection (Project 1)</h2>
-<pre>if ((pid = fork()) == 0) {  // child
-  // redirection goes here
-  execvp(argv[0], argv);    // argv ends in NULL
-  perror("exec"); exit(1);  // only if exec failed
-}
-waitpid(pid, &amp;status, 0);   // parent</pre>
-<ul>
-<li><code>dup2(old, new)</code>: <code>new</code> now refers to what <code>old</code> does (closing <code>new</code> first). <code>dup(old)</code> uses the lowest free number.</li>
-<li><code>cmd &gt; out</code>: <code>fd = open(out, O_WRONLY|O_CREAT|O_TRUNC, 0644); dup2(fd, 1); close(fd);</code> &nbsp;<code>cmd &lt; in</code>: <code>open(in, O_RDONLY)</code>, <code>dup2(fd, 0)</code>.</li>
-<li><code>a | b</code>: <code>pipe(p)</code>; child A <code>dup2(p[1],1)</code>; child B <code>dup2(p[0],0)</code>; <b>everyone closes both original ends</b> (including the parent), else b never sees EOF.</li>
-<li>exec names: <b>l</b> = args listed, <b>v</b> = args in an array, <b>p</b> = search PATH. <code>cd</code> / <code>exit</code> must be shell built-ins (a child's chdir/exit doesn't affect the shell).</li>
-</ul>
-</div>
-
-<div class="box">
-<h2>14. fd table tracing (redirection questions)</h2>
+<h2>7. Cache question procedure</h2>
 <ol>
-<li>Draw <b>fd → target</b> per process; start 0 = keyboard, 1 = terminal, 2 = terminal.</li>
-<li><code>open</code> / <code>dup</code> take the lowest free number; <code>pipe</code> takes the two lowest (read end first); <code>close</code> frees a number; <code>dup2(a,b)</code> points b at a's target.</li>
-<li><code>fork</code> copies the table; <code>exec</code> keeps it. "Where does printf go?" = what fd 1 points to in <b>that</b> process.</li>
+<li>Bits: offset b = log<sub>2</sub>(block size), set index s = log<sub>2</sub>(number of sets), tag = the rest.</li>
+<li>For each address: write it in binary, split it into <b>tag | set | offset</b>.</li>
+<li>Go to that set. A valid line with the same tag → <b>hit</b>. Otherwise <b>miss</b>: load the whole block; if the set is full, evict (direct-mapped: the only line; E-way: least recently used).</li>
+<li>Label misses: first time ever seen → <b>cold</b>; would have fit in a bigger cache of the same shape → <b>capacity</b>; evicted only because another block mapped to the same set → <b>conflict</b>.</li>
 </ol>
-<p>Example (lecture 2-redir.c): child does <code>close(0); open("lines.txt")</code> → gets 0; <code>close(1); open("out.txt", O_WRONLY|O_CREAT|O_TRUNC, 0644)</code> → gets 1; then <code>printf</code> lands in out.txt and <code>execlp("sort",…)</code> sorts lines.txt into out.txt. The parent's printf still goes to the terminal.</p>
 </div>
 
 <div class="box">
-<h2>15. Memory, VM &amp; cache vocabulary (in scope, not yet tested)</h2>
+<h2>8. Other facts (memory, VM, OS)</h2>
 <ul>
-<li><b>Why VM:</b> DRAM acts as a cache for pages on disk; each process gets its own simple linear address space; isolation + per-page r/w/x protection checked by the MMU. One page table per process.</li>
-<li><b>Exceptions:</b> interrupt (timer, I/O done), trap (syscall; returns to the next instruction), fault (page fault; re-runs the same instruction), abort (fatal).</li>
-<li><b>Cache:</b> address = [tag | set index | block offset]; a miss loads the whole block. Misses: cold (first use), capacity (working set too big), conflict (same set). LRU evicts the least recently used line. Temporal locality = reuse soon; spatial = nearby addresses.</li>
-<li><b>C memory:</b> one <code>free</code> per <code>malloc</code>; strings need <code>strlen+1</code>; <code>tmp = realloc(p, n)</code> then <code>p = tmp</code>; free inside-out (elements, array, struct). Bugs: leak, use-after-free, double free, returning a pointer to a local.</li>
+<li><b>Q2 with another page size:</b> offset bits = log<sub>2</sub>(page size) (256 B → 8, 1 KB → 10, 4 KB → 12, 8 KB → 13, 64 KB → 16). If that's a multiple of 4, offset = last (bits ÷ 4) hex digits. If not, write the address in binary, cut off that many low bits as the offset, and the rest is the VPN. PA = PFN shifted left by the offset bits, plus the offset. VPN bits = address bits − offset bits.</li>
+
+<li><b>Why virtual memory:</b> uses DRAM as a cache for pages on disk; gives each process its own linear address space; isolates processes with per-page r/w/x checked by the MMU. One page table per process.</li>
+<li><b>Exceptions:</b> interrupt (timer, I/O done); trap (syscall; returns to the next instruction); fault (page fault; re-runs the same instruction); abort (fatal).</li>
+<li><b>Process states:</b> Running, Ready, Blocked (I/O, pipe, wait), Terminated. The OS regains the CPU via the timer interrupt, syscalls and I/O; a context switch saves/restores registers.</li>
+<li><b>Locality:</b> temporal = reuse soon; spatial = nearby addresses. <b>C memory:</b> one free per malloc; strings need <code>strlen+1</code>; <code>tmp = realloc(p, n); p = tmp;</code>; free inside-out. Bugs: leak, use-after-free, double free, returning a pointer to a local.</li>
 </ul>
 </div>
 
 <div class="box">
-<h2>16. Cache simulation recipe (if a cache question appears)</h2>
-<p>Write each address in binary and split it into <b>tag | set | offset</b>. Go to that set: a valid line with the same tag is a <b>hit</b>; otherwise a <b>miss</b>, and the whole block is loaded (direct-mapped: overwrite; E-way: evict the LRU line).</p>
-<p>Slides' example: 4-bit addresses, 4 sets, 2-byte blocks, direct-mapped → 1 tag bit, 2 set bits, 1 offset bit.</p>
-<table><tr><th>Addr</th><th>t|ss|b</th><th>Set</th><th>Result</th></tr>
-<tr><td>0</td><td class="m">0|00|0</td><td>0</td><td>miss (cold), load M[0–1]</td></tr>
-<tr><td>1</td><td class="m">0|00|1</td><td>0</td><td>hit (same block as 0)</td></tr>
-<tr><td>7</td><td class="m">0|11|1</td><td>3</td><td>miss (cold), load M[6–7]</td></tr>
-<tr><td>8</td><td class="m">1|00|0</td><td>0</td><td>miss (tag 1 ≠ 0), replace with M[8–9]</td></tr>
-<tr><td>0</td><td class="m">0|00|0</td><td>0</td><td>miss (conflict): 8 evicted it</td></tr></table>
-<p>More ways per set → fewer set bits, more tag bits, fewer conflict misses. Cache size = sets × ways × block size.</p>
+<h2>9. Quick counts and checks</h2>
+<table>
+<tr><th>Input</th><th>Answer</th></tr>
+<tr><td>n <code>fork()</code>s in a row, no if</td><td>2<sup>n</sup> processes (2<sup>n</sup> − 1 children)</td></tr>
+<tr><td><code>for (i=0;i&lt;n;i++) fork();</code></td><td>2<sup>n</sup> processes</td></tr>
+<tr><td>same loop, child does <code>exit</code>/<code>return</code> in <code>if (pid==0)</code></td><td>n + 1 processes</td></tr>
+<tr><td><code>fork() &amp;&amp; fork()</code> or <code>fork() || fork()</code></td><td>3 processes</td></tr>
+<tr><td>a <code>printf</code> after k forks (no ifs)</td><td>runs 2<sup>k</sup> times</td></tr>
+<tr><td>32-bit address, 4 KB pages</td><td>12 offset bits, 20 VPN bits, 2<sup>20</sup> pages</td></tr>
+<tr><td>2 threads each do unlocked <code>x++</code> once, x = 0</td><td>final x is 1 or 2</td></tr></table>
 </div>
 
+<div class="box">
+<h2>10. During the exam</h2>
+<ol>
+<li>Q1 first (fastest points): build the process table on scrap paper before looking at the options.</li>
+<li>Q2: write the 8-digit VA with a bar after digit 5 for every row before looking anything up.</li>
+<li>Q3: mark up the program (box 3, step 1) once, then answer all 7 from the mark-up and box 4.</li>
+<li>The exam rules say reasoning can earn partial credit: write one short phrase next to anything you're unsure of.</li>
+</ol>
 </div>
 
+
+</div>
 </body>
 </html>
