@@ -96,24 +96,19 @@ Step 3: one card each → 2 ways: 22 then 11, or 11 then 22.<br>
 So the only possible outputs are <b>11, 22, 11</b> and <b>11, 11, 22</b> → circle <b>A</b> and <b>E</b>. Everything else either has 4 lines, starts with 22, or has two 22s.</div>
 </div>
 
-<div class="box flow" style="font-size:7.25pt">
+<div class="box flow" style="font-size:7.7pt">
 <h2>2. Q2: virtual → physical address table <span class="tag">Q2</span></h2>
-<p class="key"><b>Each instruction line = 2 rows in the table</b>, because running it touches memory twice: the CPU <b>fetches the instruction</b>, then the instruction <b>reads/writes its data</b>.</p>
+<p class="key"><b>The exam already fills in the 4 addresses.</b> For each one you write 3 things: physical address, the word (READ/WRITE/FETCH), and Fault.</p>
+<p class="step">REF A — Which word? Find the row's address in the code and ask:</p>
+<ol>
+<li>Is it the address at the <b>very beginning of a code line</b>? → <b>FETCH</b></li>
+<li>No, it's in the <b>middle</b> of the line. Is it <b>before the comma</b>? → <b>READ</b></li>
+<li>It's <b>after the comma</b>. Instruction is <code>mov</code>? → <b>WRITE</b>. Anything else (<code>add</code>, <code>sub</code>, <code>xor</code>…)? → <b>WRITE/READ</b></li>
+</ol>
 <pre>0x00052618   mov 0x00e17030, %eax
-    ^              ^
-  row 1          row 2
-  FETCH          READ (left of comma)</pre>
-<p><b>In the answer table: rows 1 and 3 = FETCH</b> (address at the start of a code line). <b>Rows 2 and 4 = data</b> (address inside the instruction) → use REF A.</p>
-<p class="step">REF A — Which operation is the row?</p>
-<table>
-<tr><th>The row's address comes from…</th><th>Operation</th></tr>
-<tr><td>the <b>start of a code line</b>, before <code>mov</code>/<code>xor</code> (where the instruction lives)</td><td><b>FETCH</b></td></tr>
-<tr><td>a <code>0x…</code> number in the instruction, <b>left</b> of the comma<br><span class="m">mov 0x00e17030, %eax</span></td><td><b>READ</b></td></tr>
-<tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>mov</b><br><span class="m">mov %eax, 0x00c8a010</span></td><td><b>WRITE</b></td></tr>
-<tr><td>a <code>0x…</code> number <b>right</b> of the comma, instruction is <b>math</b> (add, sub, xor, and, or, inc, dec)<br><span class="m">xor %eax, 0x00064100</span></td><td><b>WRITE/READ</b></td></tr>
-<tr><td><code>$0x…</code> (constant) or <code>%reg</code> (register)</td><td>not a row</td></tr></table>
-<p>The permissions <b>never</b> decide the operation. They only decide the fault.</p>
-
+  FETCH          READ
+0x0aa31b0c   xor %eax, 0x0009d4c8
+  FETCH                WRITE/READ</pre>
 <p class="step">REF B — Physical address = glue, never add</p>
 <p><b>0x</b> + <b>5-digit frame number</b> from the table + <b>last 3 digits</b> of the virtual address.<br>
 <span class="m">0x00052|618</span>: VPN 00052 → frame 0e391 → <b class="m">0x0e391618</b>.<br>
@@ -131,7 +126,7 @@ VPN not in the table → physical address = <b>none</b>.</p>
 
 <p class="step">INSTRUCTIONS — do each row, top to bottom</p>
 <ol>
-<li><b>Operation:</b> find the address in the code. At the start of a line → FETCH. Inside the instruction → REF A.</li>
+<li><b>Word:</b> REF A (3 questions).</li>
 <li><b>Split</b> the virtual address: first 5 digits | last 3.</li>
 <li><b>Find</b> the first 5 in the <b>VPN column</b> (all 5 digits must match; ignore the frame column). Not there → physical address <b>none</b>, Fault <b>YES</b>, go to the next row.</li>
 <li><b>Physical address:</b> REF B.</li>
