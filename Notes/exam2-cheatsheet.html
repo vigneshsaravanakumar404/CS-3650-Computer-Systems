@@ -10,6 +10,8 @@
   html, body { margin:0; padding:0; background:#fff; color:var(--ink); }
   body { font-family: Carlito, Calibri, "Liberation Sans", Arial, sans-serif; font-size: 7.7pt; line-height: 1.2; }
   .page { width: 8.06in; height: 10.56in; overflow: hidden; columns: 3; column-gap: 0.11in; column-rule: 0.5px solid #ccc; column-fill: auto; page-break-after: always; break-after: page; }
+  .page.front { columns: auto; column-rule: none; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 0.11in; }
+  .page.front > .box { margin: 0; height: 10.56in; overflow: hidden; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   .box { border: 0.6px solid var(--rule); border-radius: 2px; padding: 2.5px 4px 3px; margin: 0 0 3.5px; break-inside: avoid; }
   .box.flow { break-inside: auto; }
@@ -38,11 +40,7 @@
 <body>
 
 <!-- ======================= FRONT ======================= -->
-<div class="page">
-
-<div class="box key" style="border-left:0.6px solid var(--rule)">
-<b>Exam = 3 questions</b> (last year: 60 min, 34 pts). <b>Q1</b> fork "which outputs are possible?" → box 1. <b>Q2</b> virtual → physical address table → box 2. <b>Q3</b> seven TRUE/FALSE → boxes 3–4 (worked example at the top of the back). Everything else → boxes 5+. Each box: the exact procedure, then one worked example.
-</div>
+<div class="page front">
 
 <div class="box flow">
 <h2>1. Q1 procedure: "Which outputs are possible?" <span class="tag">Q1</span></h2>
@@ -154,6 +152,7 @@ Code: <code>0x00074384  sub %ebx, 0x0ff2c010</code> · <code>0x01a8c340  mov 0x0
 <tr><td>"…would hang" / "read never returns 0"</td><td>Look at your pipe ends: if any process that's still alive (especially the reader) still holds a <b>w</b> → hangs / never 0. All w crossed out → reader gets 0.</td></tr>
 <tr><td>"read returns N" / "loop runs once"</td><td>read returns what's already in the pipe. Data written in one <code>write</code> → can come back whole. Several writes → could come back in pieces, so "exactly once" → <span class="F">FALSE</span>.</td></tr></table>
 <p><b>Schedules to try</b> (to break "always" or find a "could"): (a) a new thread/child runs <b>completely, immediately</b> when created; (b) it does <b>not run at all</b> until main/the parent has finished; (c) the reader runs <b>between</b> two writes.</p>
+<p class="key"><b>On the back:</b> the worked example for this question is the first box (top left), and the lookup table for general statements is box 4 right under it.</p>
 
 </div>
 
