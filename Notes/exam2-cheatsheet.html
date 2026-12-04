@@ -96,8 +96,14 @@ Step 3: one card each → 2 ways: 22 then 11, or 11 then 22.<br>
 So the only possible outputs are <b>11, 22, 11</b> and <b>11, 11, 22</b> → circle <b>A</b> and <b>E</b>. Everything else either has 4 lines, starts with 22, or has two 22s.</div>
 </div>
 
-<div class="box flow" style="font-size:7.7pt">
+<div class="box flow" style="font-size:7.25pt">
 <h2>2. Q2: virtual → physical address table <span class="tag">Q2</span></h2>
+<p class="key"><b>Each instruction line = 2 rows in the table</b>, because running it touches memory twice: the CPU <b>fetches the instruction</b>, then the instruction <b>reads/writes its data</b>.</p>
+<pre>0x00052618   mov 0x00e17030, %eax
+    ^              ^
+  row 1          row 2
+  FETCH          READ (left of comma)</pre>
+<p>2 instructions → 4 rows, in the order: instr 1 fetch, instr 1 data, instr 2 fetch, instr 2 data.</p>
 <p class="step">REF A — Which operation is the row?</p>
 <table>
 <tr><th>The row's address comes from…</th><th>Operation</th></tr>
@@ -125,8 +131,7 @@ VPN not in the table → physical address = <b>none</b>.</p>
 
 <p class="step">INSTRUCTIONS — do each row, top to bottom</p>
 <ol>
-<li><b>Rows:</b> already filled in on the exam (left address, then the <code>0x…</code> operand, per instruction).</li>
-<li><b>Operation:</b> REF A.</li>
+<li><b>Operation:</b> is this row the left address or the <code>0x…</code> operand? → REF A.</li>
 <li><b>Split</b> the virtual address: first 5 digits | last 3.</li>
 <li><b>Find</b> the first 5 in the <b>VPN column</b> (all 5 digits must match; ignore the frame column). Not there → physical address <b>none</b>, Fault <b>YES</b>, go to the next row.</li>
 <li><b>Physical address:</b> REF B.</li>
