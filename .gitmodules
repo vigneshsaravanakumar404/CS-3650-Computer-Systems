@@ -1,6 +1,3 @@
-[submodule "Labs/fa26-e3-c-data-struct"]
-	path = Labs/fa26-e3-c-data-struct
-	url = https://github.com/Khoury-CS3650/fa26-e3-c-data-struct-vigneshsaravanakumar404
 [submodule "Labs/fa26-e5-posix-file-io"]
 	path = Labs/fa26-e5-posix-file-io
 	url = https://github.com/Khoury-CS3650/fa26-e5-posix-file-io-vigneshsaravanakumar404
