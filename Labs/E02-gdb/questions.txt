@@ -1,0 +1,98 @@
+
+
+Experiment 1
+------------
+
+Q: What is the initial value of the stack pointer? [print $rsp]
+OBSERVE: 0x7fffffffdfd8
+
+Q: How many bytes were added to the stack after the 3 pushes? [print $rsp]
+GUESS: 6 bytes (2 bytes per number).
+OBSERVE: rsp = 0x7fffffffdfc0, 24 bytes less than before. Each pushq pushes 8 bytes, not 2.
+
+Q: What is in %rax after popq %rax? [print $rax]
+GUESS: The value just popped, 3.
+OBSERVE: 3. Correct.
+
+Q: What is on top of the stack now, (%rsp)? [x $rsp]
+GUESS: 2
+OBSERVE: 0x7fffffffdfc8: 2. Correct.
+
+Q: What is right below the top of the stack, 8(%rsp)? [x $rsp+8]
+GUESS: 1
+OBSERVE: 0x7fffffffdfd0: 1. Correct.
+
+Q: What is in %rbx after addq $8, %rsp and popq %rbx? [print $rbx]
+GUESS: 8
+OBSERVE: 1. addq $8 just moves rsp past the 2 (it does not push 8), so the pop
+gets the 1. rsp is back to 0x7fffffffdfd8, its initial value.
+
+Experiment 2
+------------
+
+Q: Where does .text start? [p start_of_text]
+OBSERVE: 0x401106 (same address as main)
+
+Q: Where does .data start? [info var start_of_data]
+OBSERVE: 0x404010
+
+Q: Address of the label in the .text section? [p main]
+OBSERVE: 0x401106
+
+Q: What is the address of the label in the .data section? [i var stuff]
+GUESS: Same as start_of_data.
+OBSERVE: 0x404010, same as start_of_data. Correct.
+
+Q: Contents of the address pointed to by stuff? [p (long) stuff]
+GUESS: 1
+OBSERVE: 1. Correct.
+
+Q: What is the 5th element of stuff? [x $rax + (4*8)]
+GUESS: 4
+OBSERVE: 0x404030: 5. The offset 4*8 skips 4 elements, so it lands on the 5th (5).
+
+Q: How big is stuff? [p (long[8]) stuff]
+GUESS: 8 bytes.
+OBSERVE: {1, 2, 3, 4, 5, 6, 7, 8}, which is 8 quads * 8 bytes = 64 bytes, not 8.
+
+Experiment 3
+------------
+
+Q: Stack pointer in main before calling dummy1? [p $rsp]
+OBSERVE: 0x7fffffffdfd0
+
+Q: What is on top of the stack in dummy1? [x $rsp]
+GUESS: dummy1
+OBSERVE: 0x401111, the address of after_dummy1 (the return address pushed by call),
+not dummy1.
+
+Q: Address of the top of the stack, relative to main? [p $rsp]
+GUESS: Empty
+OBSERVE: 0x7fffffffdfc8, 8 bytes below main's rsp because call pushed the return address.
+
+Q: Current stack pointer after returning? [p $rsp]
+GUESS: Nothing, since ret popped it.
+OBSERVE: 0x7fffffffdfd0, back to main's value. ret popped the 8 byte return address.
+
+Q: Address of the first instruction after returning from dummy1? [p $rip]
+OBSERVE: 0x401111 <after_dummy1>, which matches the value on top of the stack in dummy1.
+
+Experiment 4
+------------
+
+Before enter (same for all runs): rsp = 0x7fffffffdf38, rbp = 0x7fffffffdf40
+
+Q: State of rbp/rsp after the stack frame is set up? [p $rsp] [p $rbp]
+GUESS: rbp = old rsp, rsp = old rsp - N.
+OBSERVE:
+  enter $0:  rsp = 0x7fffffffdf30, rbp = 0x7fffffffdf30
+  enter $8:  rsp = 0x7fffffffdf28, rbp = 0x7fffffffdf30
+  enter $16: rsp = 0x7fffffffdf20, rbp = 0x7fffffffdf30
+  enter $32: rsp = 0x7fffffffdf10, rbp = 0x7fffffffdf30
+  Off by 8: enter pushes the old rbp first, so rbp = old rsp - 8 and
+  rsp = old rsp - 8 - N.
+
+Q: State of rbp/rsp after the stack frame is destroyed? [p $rsp] [p $rbp]
+GUESS: Nothing (both empty).
+OBSERVE: For every N: rsp = 0x7fffffffdf38, rbp = 0x7fffffffdf40. leave restores
+both to their values before enter.
