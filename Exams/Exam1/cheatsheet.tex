@@ -1,0 +1,553 @@
+\documentclass[letterpaper]{article}
+\usepackage[left=0.15in,right=0.15in,top=0.5in,bottom=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb}
+\usepackage{multicol}
+\usepackage{array,tabularx}
+\usepackage{xcolor}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\columnsep}{0.15in}
+\setlength{\columnseprule}{0.4pt}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.0}
+
+\newcommand{\reg}[1]{\texttt{\%#1}}
+\newcommand{\ins}[1]{\texttt{#1}}
+\newcommand{\trap}[1]{\textcolor{red!70!black}{\textbf{#1}}}
+\newcommand{\sect}[1]{\par\vspace{2pt}\colorbox{black!15}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{#1}}}\par\vspace{1pt}}
+\usepackage{fancyvrb}
+% code snippet box, small monospace with a rule on the left
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\fontsize{6}{6.9}\selectfont,frame=leftline,framesep=3pt,xleftmargin=2pt}
+\newcommand{\step}[1]{\par\vspace{2pt}\textbf{\underline{#1}}\par}
+\newcommand{\bug}[1]{\par\vspace{3pt}\textbf{#1}\par}
+\newcommand{\why}[1]{\textit{Why:} #1\par}
+\newcommand{\fix}[1]{\textbf{Fix:} #1\par}
+% instruction table: monospace name column, wrapping description column
+\newenvironment{itab}{\tabularx{\linewidth}{@{}>{\ttfamily}l X@{}}}{\endtabularx}
+
+\begin{document}
+\fontsize{6.4}{7.3}\selectfont
+\raggedcolumns
+\begin{multicols*}{3}
+
+{\fontsize{8}{9}\selectfont\textbf{Q1 --- x86-64 ASSEMBLY}}\par
+
+\sect{Reading instructions}
+\ins{op SRC, DST}: result goes in \textbf{DST (right)}. Suffix = size: \ins{b}=1B \ins{w}=2B \ins{l}=4B \ins{q}=8B (\ins{xorl} = 4-byte xor).
+\ins{\$5}/\ins{\$fmt} = constant/address $\cdot$ \ins{\%rax} = register $\cdot$ \ins{(\%rax)} = memory at rax $\cdot$ \ins{-8(\%rbp)} = memory at rbp$-$8 $\cdot$ \ins{8(\%rax,\%rcx,4)} = mem[rax+4rcx+8] $\cdot$ \ins{fmt} (no \$) = memory \emph{at} fmt.
+
+\sect{Registers}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+Args 1--6 & \reg{rdi} \reg{rsi} \reg{rdx} \reg{rcx} \reg{r8} \reg{r9} \quad Return: \reg{rax} \\
+\trap{Caller-save} & \reg{rax rcx rdx rsi rdi r8--r11} \trap{any call may overwrite} \\
+Callee-save & \reg{rbx rbp r12--r15} unchanged after a call \\
+\end{tabularx}
+Sizes: \reg{rax}/\reg{eax}/\reg{ax}/\reg{al}, \reg{rsi}/\reg{esi}/\reg{sil}, \reg{rdi}/\reg{edi}/\reg{dil}, \reg{r8}/\reg{r8d}/\reg{r8b} = same register.
+
+\sect{Instructions}
+\begin{itab}
+mov S, D & D = S \quad \ins{movq \$fmt,\%rdi} $\to$ rdi = address \\
+movz/movs bl & 1B$\to$4B, zero-fill / sign-fill \\
+lea M, D & D = the address M (math only, no memory read) \\
+add/sub/imul S,D & D = D +/$-$/$\times$ S \\
+and/or/xor S,D & bitwise; \ins{xor \%rax,\%rax} $\to$ 0 \\
+inc/dec/neg/not & +1 / $-$1 / negate / flip bits \\
+sal \$k / sar \$k & $\times 2^k$ / $\div 2^k$ \\
+cqto; idivq S & rax = rdx:rax $\div$ S, rdx = remainder \\
+cmp S, D & flags from D $-$ S, then jump: ``D ? S'' \\
+test S, D & D \& S; \ins{test \%rax,\%rax; je} = if rax==0 \\
+je jne jg jge jl jle & ==, !=, >, $\ge$, <, $\le$ (ja/jb = unsigned) \\
+\end{itab}
+
+\sect{Stack \& functions}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X r@{}}
+push X & rsp $-$= 8, then mem[rsp] = X & $-8$ \\
+pop X & X = mem[rsp], then rsp += 8 (\emph{not} erased) & $+8$ \\
+call f & push return addr, jump to f; comes back after & \\
+ret & pop return addr, jump there & $+8$ \\
+sub/add \$N,\%rsp & reserve / release N bytes & $\mp N$ \\
+leave & mov rbp,rsp; pop rbp & \\
+enter \$N,\$0 & push rbp; mov rsp,rbp; sub \$N,rsp & \\
+\end{tabularx}
+
+\sect{printf}
+\ins{\%d} int $\cdot$ \ins{\%ld} long $\cdot$ \ins{\%s} \textbf{address} of string $\cdot$ \ins{\%c} char. \ins{.asciz} adds \ins{\textbackslash 0}; \ins{.ascii} doesn't.
+rdi = \$fmt, rsi = 1st value, rdx = 2nd\ldots; \ins{movq \$0,\%rax} before call.
+
+\sect{STEP-BY-STEP: find the bug (do these in order)}
+
+\step{1. Clobbered registers (most common bug)}
+Draw a horizontal line under every \ins{call}. Then for every register that is \emph{read} below the line (as a SRC, or inside \ins{( )}), find where it was last \emph{written}.
+If that write is \textbf{above} the line \textbf{and} the register is caller-save (\reg{rax rcx rdx rsi rdi r8--r11}) $\to$ \trap{BUG}: the call may have overwritten it.\\
+\textbf{Not a bug:} registers loaded right before the call as its arguments (\reg{rdi}, \reg{rsi}\ldots) --- those are inputs, the function can trash them after.
+\begin{code}
+  movq %rdi, %rcx    # rcx written ABOVE the line
+  call foo
+  ------------------------------------------------
+  movq %rcx, %rdi    # read BELOW -> rcx is garbage!
+\end{code}
+Fix: keep it in \reg{rbx}/\reg{r12} (callee-save), or \ins{push} it before the call and \ins{pop} after.
+
+\step{2. Stack alignment at every call}
+Find the starting value: ``divisible by 16'' = \textbf{0}; ``divisible by 8 but not 16'' = \textbf{8}.
+If nothing is given: at the first line of a function it is \textbf{8}; after \ins{push \%rbp} it is \textbf{0}.
+Walk down line by line and write 0 or 8 next to each line:
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+push / pop & flips (0$\leftrightarrow$8) \\
+sub/add \$8, \$24, \$40 & flips (odd multiple of 8) \\
+sub/add \$16, \$32 & no change \\
+mov, add (not rsp), xor\ldots & no change \\
+call f (after it returns) & no change \\
+\end{tabularx}
+\textbf{Must be 0 on the line with every \ins{call}.} If it is 8 $\to$ \trap{BUG}. Fix: \ins{subq \$8,\%rsp} before the call and \ins{addq \$8,\%rsp} after (or add/remove one push).
+
+\step{3. Check every call's arguments}
+Write the C call next to it, e.g. \ins{printf(fmt, x)}, \ins{puts(str)}, \ins{malloc(n)}. Then check:\\
+$\bullet$ 1st arg in \reg{rdi}, 2nd \reg{rsi}, 3rd \reg{rdx}, 4th \reg{rcx}, 5th \reg{r8}, 6th \reg{r9}.\\
+$\bullet$ Addresses of labels need \ins{\$}: \ins{movq \$fmt,\%rdi} (not \ins{movq fmt,\%rdi}).\\
+$\bullet$ Args are set \emph{after} any earlier call (an earlier call would wipe them).\\
+$\bullet$ printf/scanf: \ins{movq \$0,\%rax} right before the call.
+
+\step{4. Check the format string}
+Find the label in \ins{.data}. Count the \ins{\%} specifiers = number of args after fmt (1st \% $\to$ rsi, 2nd $\to$ rdx\ldots).
+Match types: \ins{\%s} needs an \textbf{address}; \ins{\%d}/\ins{\%ld} need a \textbf{number}. String must end with \ins{\textbackslash 0} (\ins{.asciz}/\ins{.string}, not \ins{.ascii}).
+
+\step{5. Push/pop balance before ret}
+From the first line to \ins{ret}: \#push must equal \#pop (count \ins{sub \$N} vs \ins{add \$N} too), or there's a \ins{leave}. Pops must be in \textbf{reverse} order of pushes. Otherwise \ins{ret} pops the wrong value as the return address $\to$ crash.
+
+\step{6. Callee-save registers}
+List every \reg{rbx}, \reg{r12}--\reg{r15}, \reg{rbp} the function \emph{writes}. Each one must be pushed at the top and popped before \ins{ret}. (Adding a push changes alignment --- redo step 2!)
+
+\step{7. Every memory access \ins{( )}}
+For each \ins{(\%reg)} / \ins{-8(\%rbp)}: does that register really hold a valid address at that point? A number, garbage, or a clobbered register inside \ins{( )} $\to$ segfault. Locals at \ins{-8(\%rbp)} need \ins{subq \$16,\%rsp} first.
+
+\step{Writing the answer}
+(a) ``Line X does \_\_. Because \_\_ (e.g. \reg{rcx} is caller-save and \ins{printf} on line Y may overwrite it), line Z uses a garbage value $\to$ segfault.''\\
+(b) ``Change line X to \_\_'' / ``Replace \reg{rcx} with \reg{rbx} on lines X and Z.'' Make sure your fix doesn't break alignment.
+
+\sect{BUG CATALOG: what it looks like $\to$ why $\to$ fix}
+
+\bug{1. Caller-save value kept across a call}
+\begin{code}
+  movq $5, %rcx
+  call printf
+  addq %rcx, %rax     # rcx may be garbage
+\end{code}
+\why{printf is allowed to overwrite caller-save registers.}
+\fix{use \reg{rbx}/\reg{r12} (and push/pop it in prologue/epilogue), or \ins{pushq \%rcx; subq \$8,\%rsp} before and \ins{addq \$8,\%rsp; popq \%rcx} after.}
+
+\bug{2. Loop counter in a caller-save register}
+\begin{code}
+  movq $0, %rcx
+loop:
+  ... call printf ...
+  incq %rcx
+  cmpq $10, %rcx
+  jl loop             # rcx trashed -> loops forever
+\end{code}
+\fix{use \reg{rbx} or \reg{r12} for the counter (saved/restored).}
+
+\bug{3. Result in \reg{rax} lost after a call}
+\begin{code}
+  addq %rdi, %rax      # result in rax
+  call printf          # printf returns #chars in rax
+  ret                  # returns wrong value
+\end{code}
+\fix{\ins{movq \%rax,\%rbx} before the call, \ins{movq \%rbx,\%rax} before \ins{ret}.}
+
+\bug{4. Argument set before an earlier call}
+\begin{code}
+  movq %rbx, %rsi      # 2nd arg for printf
+  movq $msg, %rdi
+  call puts            # puts can trash rsi
+  movq $fmt, %rdi
+  call printf          # rsi is garbage
+\end{code}
+\fix{set each call's args right before \emph{that} call.}
+
+\bug{5. Stack not 16-aligned at a call}
+\begin{code}
+main:
+  pushq %rbp           # 0
+  movq %rsp, %rbp
+  pushq %rbx           # 8  <- odd # of pushes
+  call printf          # 8 -> BUG
+\end{code}
+\why{libc (printf) uses instructions that crash on misaligned stack.}
+\fix{add \ins{subq \$8,\%rsp} after \ins{pushq \%rbx} (and \ins{addq \$8,\%rsp} before popping), or push one more register.}
+
+\bug{6. printf without \reg{rax} = 0}
+\why{printf is variadic; \reg{al} tells it how many float registers to read. Garbage can crash.}
+\fix{\ins{movq \$0, \%rax} (or \ins{xorl \%eax,\%eax}) right before \ins{call printf}.}
+
+\bug{7. Missing \$ on a label}
+\begin{code}
+  movq fmt, %rdi       # loads 8 BYTES of the string
+\end{code}
+\why{without \$, it reads memory at fmt; rdi = the characters ``\%d\textbackslash n..'' as a number $\to$ bad address.}
+\fix{\ins{movq \$fmt, \%rdi}.}
+
+\bug{8. Arguments in the wrong register / order}
+\begin{code}
+  movq $fmt, %rsi      # fmt must be 1st -> rdi
+  movq %rbx, %rdi
+\end{code}
+\fix{format $\to$ \reg{rdi}, 1st value $\to$ \reg{rsi}, 2nd $\to$ \reg{rdx}\ldots}
+
+\bug{9. Format specifier doesn't match the argument}
+\begin{code}
+fmt: .asciz "%s\n"
+  movq $42, %rsi       # %s will treat 42 as an address
+\end{code}
+\why{\ins{\%s} dereferences the arg. A number $\to$ segfault. (\ins{\%d} with an address just prints a weird number; \ins{\%d} on an 8-byte value prints wrong --- use \ins{\%ld}.)}
+\fix{pass the address (\ins{movq \$str,\%rsi}) or change to \ins{\%d}/\ins{\%ld}.}
+
+\bug{10. String without a terminator}
+\begin{code}
+msg: .ascii "hello"    # no \0 at the end
+\end{code}
+\why{puts/printf keep reading until they find a 0 byte.}
+\fix{\ins{.asciz "hello"} (or \ins{.string}).}
+
+\bug{11. Callee-save register changed but not restored}
+\begin{code}
+f: movq %rdi, %rbx     # overwrites caller's rbx
+   ...
+   ret
+\end{code}
+\why{the caller expects \reg{rbx} unchanged; it breaks after \ins{f} returns.}
+\fix{\ins{pushq \%rbx} at the start, \ins{popq \%rbx} before \ins{ret} (check alignment).}
+
+\bug{12. Unbalanced push/pop (or missing leave)}
+\begin{code}
+f: pushq %rbp
+   movq %rsp, %rbp
+   pushq %rbx
+   ...
+   popq %rbp           # forgot popq %rbx
+   ret                 # pops the saved rbp as return addr
+\end{code}
+\fix{add the missing \ins{popq} (or \ins{addq \$8,\%rsp}), or use \ins{leave} before \ins{ret}.}
+
+\bug{13. Pops in the wrong order}
+\begin{code}
+  pushq %rbx
+  pushq %r12
+  ...
+  popq %rbx            # gets r12's value
+  popq %r12            # gets rbx's value
+\end{code}
+\fix{pop in \textbf{reverse}: \ins{popq \%r12} then \ins{popq \%rbx}.}
+
+\bug{14. Locals with no stack space}
+\begin{code}
+  pushq %rbp
+  movq %rsp, %rbp
+  movq %rdi, -8(%rbp)  # below rsp! no subq
+  call foo             # call's push overwrites -8(%rbp)
+\end{code}
+\fix{\ins{subq \$16, \%rsp} right after \ins{movq \%rsp,\%rbp}.}
+
+\bug{15. Dereferencing something that isn't a pointer}
+\begin{code}
+  movq $5, %rax
+  movq (%rax), %rbx    # reads memory at address 5
+\end{code}
+\fix{remove the \ins{( )} if you want the value; use \ins{leaq} if you want an address; use \ins{movq} (not \ins{leaq}) if you want what's \emph{at} the address.}
+
+\bug{16. Wrong size, scale, or loop bound}
+\begin{code}
+  movl (%rdi,%rcx,4), %eax   # array of longs (8B)!
+  cmpq %rsi, %rcx
+  jle loop                   # i <= n: one past the end
+\end{code}
+\fix{8-byte elements $\to$ \ins{movq} + scale \ins{8}; loop \ins{i < n} $\to$ \ins{jl}.}
+
+\bug{17. Division without setup}
+\begin{code}
+  movq %rdi, %rax
+  idivq %rsi           # rdx not set (no cqto)
+\end{code}
+\fix{\ins{cqto} right before \ins{idivq}; save \reg{rdx} first if you still need it.}
+
+\sect{Practice Q1 (solved)}
+Start: rsp = 8 (div by 8, not 16). \ins{popq \%rcx} flips $\to$ 0 at \ins{call printf} \checkmark\ alignment fine.
+\reg{rcx} written on L3 (above \ins{call printf}), read on L7 (below) $\to$ step 1 bug.\\
+\textbf{(a)} \reg{rcx} is caller-save; \ins{printf} (L5) may overwrite it, so L7 passes a garbage pointer to \ins{puts} $\to$ segfault.\\
+\textbf{(b)} On lines 3 and 7 replace \reg{rcx} with \reg{rbx} (callee-save; push/pop it in the prologue/epilogue). Bonus: \ins{movq \$0,\%rax} before L5.
+
+\newpage
+{\fontsize{8}{9}\selectfont\textbf{Q2 --- STACK TRACE}}\par
+
+\sect{Setup}
+Label boxes: the one \reg{rbp} points at = old rbp (leave it). Below it: \ins{-8(\%rbp)}, \ins{-16}, \ins{-24}\ldots
+\textbf{Down = lower address.} Push moves \reg{rsp} down one box; pop moves it up one box.
+Table: \ins{line | rsp | rax | rbx | rcx | box changed}.
+
+\sect{Rules}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+pop X & X = box at rsp, \textbf{then} rsp up 1. \trap{Box NOT erased.} \\
+push X & rsp down 1, \textbf{then} write X there (overwrite) \\
+-N(\%rbp) & N/8 boxes \textbf{below} rbp (\ins{-8} = 1st box) \\
+N(\%rsp) & N/8 boxes \textbf{above} rsp (\ins{(\%rsp)} = rsp's box) \\
+add S, D & D = D + S; if D is a box, rewrite it. rsp doesn't move \\
+mov S, D & copy; box as D gets written. rsp doesn't move \\
+sub/add \$16,\%rsp & rsp down/up 2 boxes, \textbf{nothing written} \\
+call / ret & push ``ret addr'' / pop it \\
+leave & rsp = rbp, then pop rbp \\
+\end{tabularx}
+Real addresses: each box is 8 apart (\ins{0x...e0 $\to$ 0x...d8 $\to$ 0x...d0}).
+
+\sect{Practice Q2 (solved)}
+Start rbp-8..-40 = 1,2,3,4,5; rsp at 5 (rbp-40).
+\begin{code}
+popq %rax          rax=5   rsp->rbp-32
+popq %rbx          rbx=4   rsp->rbp-24
+addq %rax,%rbx     rbx=9
+popq %rcx          rcx=3   rsp->rbp-16
+addq %rbx,-8(%rbp) [rbp-8] = 1+9 = 10
+pushq %rax         rsp->rbp-24, [rbp-24]=5
+\end{code}
+\textbf{Final:} \ins{... | 10 | 2 | 5 <-rsp | 4 | 5} (4, 5 stale but still there)
+
+\sect{Q2 traps}
+$\bullet$ \textbf{Push below the last drawn box?} Draw a new box under it.\\
+$\bullet$ \textbf{Boxes below rsp at the end:} write their old values (memory isn't cleared); say ``stale'' if asked.\\
+$\bullet$ \textbf{\ins{-8(\%rbp)} is the 1st box under rbp}, not rbp's own box.\\
+$\bullet$ \textbf{\ins{add S, D}}: the right one changes. \ins{sub S, D}: D = D $-$ S.\\
+$\bullet$ \textbf{Only push/pop/call/ret/leave and sub/add on rsp move rsp.} \ins{mov}/\ins{add} to \ins{-N(\%rbp)} do not.\\
+$\bullet$ \textbf{Register updates carry forward}: always use the latest value from your table.\\
+$\bullet$ \textbf{\ins{xchg A, B}}: swap. \ins{inc}/\ins{dec} on a box: rewrite that box.
+
+\vspace{4pt}
+{\fontsize{8}{9}\selectfont\textbf{Q3 --- C MEMORY TRUE/FALSE}}\par
+
+\sect{First: annotate the program (2 min)}
+\textbf{1.} Next to every \ins{malloc}: bytes + \textbf{valid indices}. \ins{T *p = malloc(n*sizeof(T))} $\to$ \ins{p[0]..p[n-1]}.\\
+\textbf{2.} Loops: how many times? \ins{i<n} = 0..n$-$1; \trap{\ins{i<=n} = 0..n (one extra)}.\\
+\textbf{3.} Mark variables G (global) / S (stack) / H (heap). \textbf{4.} Mark accesses R / W.\\
+\textbf{5.} Tally mallocs executed vs frees executed.\\
+\trap{``does not'' trap:} decide the plain fact first (``it leaks'' = yes), \emph{then} flip it.\\
+Sizes: \ins{char}=1 \ins{short}=2 \ins{int}=4 \ins{float}=4 \ins{long}=\ins{double}=8 \textbf{any pointer=8}.
+
+\sect{Read or write? (the key skill)}
+\textbf{Left of \ins{=} is the WRITE. Everything you look up to get there is a READ.}
+\begin{code}
+a[i] = x;       W a[i]
+x = a[i];       R a[i]
+*(a[i]) = x;    R a[i] (8B ptr), then W *a[i]
+a[i][j] = x;    R a[i], then W a[i][j]
+x = a[i][j];    R a[i], R a[i][j]
+a[i]++;         R a[i] and W a[i]
+free(a[i]);     R a[i]
+\end{code}
+Invalid = index outside \ins{0..n-1} of a \textbf{heap} block, or block already freed.
+
+\sect{C library functions}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+malloc(n) & n bytes on heap, \textbf{garbage inside}; returns address \\
+calloc(k, sz) & k$\times$sz bytes, \textbf{all zero} \\
+realloc(p, n) & resize; \trap{old p invalid after}; use return value \\
+free(p) & release; \trap{p still holds old address (dangling)} \\
+strlen(s) & \# chars, \textbf{not counting} \ins{\textbackslash 0} \\
+strcpy(d, s) & copies strlen(s)+1 bytes into d \\
+strdup(s) & malloc + copy $\to$ heap (must free) \\
+\end{tabularx}
+
+\sect{STATEMENTS: rule + code}
+
+\bug{``does not leak any memory'' / ``frees all memory''}
+TRUE only if every malloc that \emph{ran} has a free that \emph{ran}.
+\begin{code}
+int *p = malloc(10 * sizeof(int));
+return 0;                  // LEAK 40B: never freed
+
+p = malloc(8);
+p = malloc(16);            // LEAK 8B: 1st block lost
+free(p);
+
+int **a = malloc(n * sizeof(int *));
+for (i = 0; i < n; i++)
+  a[i] = malloc(sizeof(int));   // n inner blocks
+free(a);                   // LEAK: inner blocks not freed
+\end{code}
+\textbf{No leak (correct):}
+\begin{code}
+for (i = 0; i < n; i++) free(a[i]);  // inner FIRST
+free(a);                             // then outer
+\end{code}
+
+\bug{``leaks N bytes'' / ``allocates N bytes''}
+Add up \ins{size $\times$ times run}:
+\begin{code}
+malloc(4 * sizeof(int *))  // 32B
+for 5x: malloc(sizeof(int)) // 5*4 = 20B
+malloc(3 * sizeof(long))   // 24B
+malloc(strlen("hi") + 1)   // 3B
+\end{code}
+
+\bug{``double free'' / ``invalid free''}
+\begin{code}
+free(p); free(p);          // DOUBLE FREE
+int x; free(&x);           // INVALID: stack, not heap
+free(p + 1);               // INVALID: not block start
+free(a); free(a[0]);       // reads a[0] AFTER free
+\end{code}
+
+\bug{``performs an invalid write''}
+Any \textbf{W} past the end of a heap block, or after free.
+\begin{code}
+int *p = malloc(4 * sizeof(int));  // p[0..3]
+for (i = 0; i <= 4; i++)
+  p[i] = 0;                // W p[4]: INVALID
+
+char *s = malloc(strlen(t));  // forgot +1
+strcpy(s, t);              // W '\0' past end: INVALID
+
+int **a = malloc(n * sizeof(int)); // 4n B, needs 8n!
+a[n-1] = q;                // past the end: INVALID
+
+free(p);  p[0] = 5;        // write after free: INVALID
+\end{code}
+\textbf{Not invalid:} \ins{p[3] = 0} on a 4-element block; writing a global/stack array in bounds.
+
+\bug{``performs an invalid read''}
+Any \textbf{R} past the end, or after free. \trap{Hidden reads count!}
+\begin{code}
+x = p[4];                  // R p[4]: INVALID
+*(a[4]) = 1;               // R a[4] first: INVALID
+a[4][0] = 1;               // R a[4] first: INVALID
+free(p);  x = p[0];        // read after free: INVALID
+printf("%s", s);           // reads s until '\0'
+\end{code}
+\textbf{Not invalid:} \ins{x = numbers[4]} when \ins{numbers} has 6 elements.
+
+\bug{``reads uninitialized memory''}
+\begin{code}
+int *p = malloc(4 * sizeof(int));
+if (p[0] > 0) ...          // UNINIT: malloc = garbage
+int y;  x = y + 1;         // UNINIT local
+int *q = calloc(4, sizeof(int));
+x = q[0];                  // OK: calloc zeroes
+int g;  // global          // OK: globals start at 0
+\end{code}
+
+\bug{``segfaults'' / ``crashes''}
+\begin{code}
+int *p = NULL;  *p = 1;    // CRASH: NULL deref
+char *s = "hi"; s[0] = 'H';// CRASH: read-only literal
+int *q;  *q = 1;           // CRASH (likely): garbage ptr
+p = malloc(16); p[4] = 1;  // usually NO crash, just
+                           // invalid write (valgrind)
+\end{code}
+
+\bug{``prints to the screen''}
+TRUE only if one of these actually \emph{runs}:
+\begin{code}
+printf("%d\n", x);   puts("hi");   putchar('c');
+fprintf(stderr, "err");   fputs("x", stdout);
+// NOT printing: return 0; malloc; free; exit(0);
+if (0) printf("x");  // never runs -> no print
+\end{code}
+
+\bug{``uses global variables''}
+Anything declared \textbf{outside} every function:
+\begin{code}
+int numbers[] = {1, 2, 3};  // GLOBAL
+int count = 0;              // GLOBAL
+static int hits;            // GLOBAL (file static)
+int main() {
+  int y;                    // NOT global (local)
+  static int z;             // static local (lives forever)
+  count++;                  // "modifies a global": TRUE
+}
+\end{code}
+
+\bug{``uses a stack-allocated array''}
+TRUE only for a local declared with \ins{[ ]}:
+\begin{code}
+int main() {
+  int arr[10];              // YES: stack array
+  char buf[] = "hi";        // YES: stack array (3B)
+  int *p = malloc(40);      // NO: heap
+  char *s = "hi";           // NO: pointer to literal
+}
+int g[5];                   // NO: global
+\end{code}
+
+\bug{``uses heap / dynamic memory''} TRUE if \ins{malloc}, \ins{calloc}, \ins{realloc} or \ins{strdup} is called.
+
+\bug{``uses command-line arguments''}
+\begin{code}
+int main(int argc, char **argv) { return 0; } // NO
+int n = atoi(argv[1]);      // YES: argv used
+if (argc > 1) ...           // YES
+\end{code}
+
+\bug{``returns a pointer to a local'' (dangling)}
+\begin{code}
+int *f() { int x = 5; return &x; }     // BAD
+int *g() { int a[3]; return a; }       // BAD
+int *h() { return malloc(4); }         // OK (heap)
+\end{code}
+
+\sect{Practice Q3 program, annotated}
+\begin{code}
+#include <stdlib.h>  // malloc/free; no stdio
+int numbers[] = {12,14,16,13,15,17};
+                     // ^ GLOBAL, 6 ints [0..5]
+int main(int argc, char **argv) {  // argv unused
+  int **a = malloc(4 * sizeof(int *));
+                     // ^ HEAP 32B, a[0..3]
+  for (int i = 0; i <= 4; i++) {   // i=0..4: 5x
+    a[i] = malloc(sizeof(int));    // W a[i]
+                     // ^ i=4: INVALID WRITE
+    *(a[i]) = numbers[i];          // R a[i], W box
+                     // ^ i=4: INVALID READ
+  }
+  free(a);           // 5 inner boxes LEAK
+  return 0;
+}
+\end{code}
+\textbf{Answers:} (a) no leak \textbf{F} (b) invalid write \textbf{T} (c) no invalid read \textbf{F} (d) prints \textbf{F} (e) no globals \textbf{F} (f) stack array \textbf{F}.
+
+\sect{C SYNTAX PRIMER}
+\textbf{Declarations} (read right-to-left: \ins{int **a} = ``a is a pointer to a pointer to int'')
+\begin{code}
+int x = 5;          // a number (4B)
+long y;             // 8B number, garbage until set
+char c = 'A';       // 1 byte
+int arr[3] = {1,2,3}; // 3 ints in a row; arr[0..2]
+int nums[] = {4,5}; // size from initializer (2)
+char s[] = "hi";    // {'h','i','\0'}: 3 bytes
+char *t = "hi";     // t = address of read-only "hi"
+int *p = &x;        // p = address of x
+int **pp = &p;      // pp = address of p
+\end{code}
+\textbf{Operators}\par
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+\&x & address of x (``where is x?'') \\
+*p & value at address p (``go there'') --- read or write \\
+p[i] & same as \ins{*(p+i)}: i-th element after p \\
+p + 1 & next \emph{element} (+4B for \ins{int*}, +8B for \ins{int**}) \\
+s.f / p->f & field of struct s / of struct p points to \\
+x++ / x += 2 & x = x+1 / x = x+2 \\
+== != < <= & compare (0 = false, anything else = true) \\
+\&\& || ! & and / or / not \\
+\end{tabularx}
+\textbf{\ins{*} means two things:} in a declaration (\ins{int *p}) ``p is a pointer''; in an expression (\ins{*p = 3}) ``go to the address''.
+\begin{code}
+if (x > 0) { ... } else { ... }
+for (int i = 0; i < n; i++) { ... }  // i = 0..n-1
+while (p != NULL) { ...; p = p->next; }
+int add(int a, int b) { return a + b; }
+void f(int *out) { *out = 7; }  // write via pointer
+typedef struct node { int val; struct node *next; } node;
+node *n = malloc(sizeof(node)); n->val = 3;
+\end{code}
+Args are \textbf{copies} (pass \ins{\&x} to let a function change x). Locals vanish on return. \ins{printf} needs \ins{\#include <stdio.h>}.
+
+\end{multicols*}
+\end{document}

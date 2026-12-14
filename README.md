@@ -1,7 +1,7 @@
 # CS 3650: Computer Systems
 
 <div align="center">
-  <img src="image.png" width="500" style="background-color: white;">
+  <img src="assets/banner.png" width="500" style="background-color: white;">
   <br><br>
   <h2>Computer Systems</h2>
   <p><strong>4 Credit Hours | Khoury College of Computer Science</strong></p>
