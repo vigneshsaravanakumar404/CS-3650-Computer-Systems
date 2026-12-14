@@ -1,0 +1,25 @@
+category,item,score,out_of,percent,weight,source,folder
+Assignments,A1 - Setting Up and Warming Up,20,20,100.0,2,Canvas,Homeworks/A01-setting-up
+Assignments,A2 - Calculator in Assembly,67.5,70,96.4,5.6,Canvas,Homeworks/A02-asm-calc
+Assignments,A3 - Functions and Loops in Assembly,100,100,100.0,5.6,Canvas,Homeworks/A03-asm-fcns
+Assignments,A4 - Data Structures in C,100,100,100.0,5.6,Canvas,Homeworks/A04-data-structs
+Assignments,A6 - Memory Allocator,100,100,100.0,5.6,Canvas,Homeworks/A06-mem-alloc
+Assignments,A7,1,1,100.0,5.6,Canvas,
+Homework Exercises,E1 - x86-64 Assembly,36,36,100.0,12,Canvas,Labs/E01-x86-64
+Homework Exercises,E2 - GDB,1,1,100.0,12,Canvas,Labs/E02-gdb
+Homework Exercises,E3 - C Data Structures,1,1,100.0,12,Canvas,Labs/E03-c-data-struct
+Homework Exercises,E4 - The Process API,6,6,100.0,12,Canvas,
+Homework Exercises,E5 - POSIX File I/O,1,1,100.0,12,Canvas,Labs/E05-posix-file-io
+Homework Exercises,x86-64 Assembly HW,4,4,100.0,12,Canvas,
+Quizzes,Quiz 1,15,15,100.0,8,Canvas,Quizzes
+Quizzes,Quiz 2,9.567,15,63.8,8,Canvas,Quizzes
+Quizzes,Quiz 3,11,15,73.3,8,Canvas,Quizzes
+Exams,Exam 1,25.67,60,42.8,15,Canvas,Exams/Exam1
+Exams,Exam 2,32,32,100.0,15,Canvas,Exams/Exam2
+Projects,P1 - Shell,98,100,98.0,10,Canvas,Projects/P1-shell
+Projects,P2 - Pre-submission,5,5,100.0,10,Canvas,
+Projects,P2 - File System (Main),,95,,10,pending,
+Projects,P2 - Extra Credit,,10,,2,pending,
+Verifications,Verification - x86-64 Assembly,,4,,0,pending,Labs/E01-x86-64
+Verifications,Verification - GDB,15,15,100.0,0,Canvas,Labs/E02-gdb
+Verifications,Verification - C Data Structures,4,4,100.0,0,Canvas,Labs/E03-c-data-struct
