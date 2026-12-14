@@ -1,0 +1,41 @@
+# Local working files (not course material)
+.claude/
+CLAUDE.md
+*-plan.md
+Projects/p2-fs-final-report.md
+make-zip.sh
+p2-start-base/
+*.zip
+*.diff
+
+# Project 2 is still in progress; imported after the deadline
+Projects/fa26-p2-fs-group-rush-hour-3/
+
+# Build outputs
+*.o
+*.a.out
+a.out
+core
+core.*
+vgcore.*
+*.dSYM/
+Labs/E02-gdb/exp[1-4]
+Labs/E02-gdb/sum_args
+Homeworks/A02-asm-calc/calculator
+Homeworks/A03-asm-fcns/array-max
+Homeworks/A03-asm-fcns/mystery
+Homeworks/A04-data-structs/tokenizer/tokenize
+Homeworks/A04-data-structs/vector/vect_test
+Homeworks/A06-mem-alloc/test[0-9]
+Labs/E03-c-data-struct/list_test
+Labs/E03-c-data-struct/mem-error
+Labs/E05-posix-file-io/copy
+Labs/E05-posix-file-io/example[0-9]
+Labs/E05-posix-file-io/task
+Projects/P1-shell/shell
+
+# Editor / OS / Python
+.DS_Store
+.vscode/
+__pycache__/
+*.py[cod]
