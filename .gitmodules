@@ -1,6 +1,3 @@
-[submodule "Homeworks/fa26-a2-asm-calc"]
-	path = Homeworks/fa26-a2-asm-calc
-	url = https://github.com/Khoury-CS3650/fa26-a2-asm-calc-vigneshsaravanakumar404
 [submodule "Labs/fa26-e1-x86-64"]
 	path = Labs/fa26-e1-x86-64
 	url = https://github.com/Khoury-CS3650/fa26-e1-x86-64-vigneshsaravanakumar404
