@@ -1,6 +1,3 @@
 [submodule "Projects/fa26-p1-shell-group-rush-hour"]
 	path = Projects/fa26-p1-shell-group-rush-hour
 	url = https://github.com/Khoury-CS3650/fa26-p1-shell-group-rush-hour.git
-[submodule "Homeworks/fa26-a6-mem-alloc-group-rush-hour-2"]
-	path = Homeworks/fa26-a6-mem-alloc-group-rush-hour-2
-	url = https://github.com/Khoury-CS3650/fa26-a6-mem-alloc-group-rush-hour-2
