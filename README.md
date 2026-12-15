@@ -42,7 +42,7 @@
 | [`Notes/`](Notes) | My own notes |
 | [`Homeworks/`](Homeworks) | Programming assignments A01–A06 |
 | [`Labs/`](Labs) | Homework exercises E01–E05 |
-| [`Projects/`](Projects) | Projects (P1 shell; P2 file system is added after its deadline) |
+| [`Projects/`](Projects) | Projects (P1 shell; McMini extra credit; P2 file system is added after its deadline) |
 | [`Quizzes/`](Quizzes) | Quiz list and topics |
 | [`Exams/`](Exams) | My cheat sheets for Exam 1 and Exam 2 |
 | [`tools/`](tools) | `make_grades.py`, which renders [GRADES.md](GRADES.md) from [grades.csv](grades.csv) |
@@ -64,6 +64,7 @@ The code was developed in separate course repositories and imported here with it
 | [E03 — C Data Structures](Labs/E03-c-data-struct) | Linked lists, valgrind | [1/1](GRADES.md) |
 | [E05 — POSIX File I/O](Labs/E05-posix-file-io) | File descriptors, pipes, dup2 | [1/1](GRADES.md) |
 | [P1 — Shell](Projects/P1-shell) | fork/exec, redirection, pipes | [98/100](GRADES.md) |
+| [EC — McMini Principles CTF](Projects/EC-mcmini) | Concurrency bugs, model checking with McMini | 1275/1275 automated; principles pending |
 | P2 — File System | FUSE file system | In progress |
 | [Quizzes 1–3](Quizzes) | Assembly, functions, systems topics | [GRADES.md](GRADES.md) |
 | [Exam 1](Exams/Exam1) · [Exam 2](Exams/Exam2) | Midterms | [GRADES.md](GRADES.md) |
