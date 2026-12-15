@@ -1,0 +1,208 @@
+{
+  "flags": [
+    {
+      "lab": 1,
+      "kind": "printed",
+      "flag": "FLAG{LAB1-e35b7fcf}",
+      "trace": "0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 1, 1, 1, 0, 2, 2, 2,"
+    },
+    {
+      "lab": 1,
+      "kind": "printed",
+      "flag": "FLAG{LAB1-30d16ed9}",
+      "trace": "0, 0, 0, 0, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 1, 1, 0, 0,"
+    },
+    {
+      "lab": 2,
+      "kind": "printed",
+      "flag": "FLAG{LAB2-456f95b1}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 3, 3,"
+    },
+    {
+      "lab": 2,
+      "kind": "printed",
+      "flag": "FLAG{LAB2-5c3f1d1f}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3,"
+    },
+    {
+      "lab": 2,
+      "kind": "printed",
+      "flag": "FLAG{LAB2-54066fd3}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3,"
+    },
+    {
+      "lab": 2,
+      "kind": "gdb",
+      "flag": "FLAG{LAB2-100-100-110}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3,"
+    },
+    {
+      "lab": 3,
+      "kind": "location",
+      "flag": "FLAG{LAB3-35}",
+      "trace": "0, 0, 0, 1, 1,"
+    },
+    {
+      "lab": 4,
+      "kind": "location",
+      "flag": "FLAG{LAB4-36-22}",
+      "trace": "0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1,"
+    },
+    {
+      "lab": 5,
+      "kind": "location",
+      "flag": "FLAG{LAB5-45-28-28-28}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,"
+    },
+    {
+      "lab": 6,
+      "kind": "location",
+      "flag": "FLAG{LAB6-71-27-37}",
+      "trace": "0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2,"
+    },
+    {
+      "lab": 6,
+      "kind": "location",
+      "flag": "FLAG{LAB6-71-28-36}",
+      "trace": "0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2,",
+      "args": [
+        "3"
+      ],
+      "command": "mcmini -t 0 -t '0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2,' ./lab06-full-house 3"
+    },
+    {
+      "lab": 7,
+      "kind": "location",
+      "flag": "FLAG{LAB7-40-26}",
+      "trace": "0, 0, 0, 0, 1,"
+    },
+    {
+      "lab": 8,
+      "kind": "location",
+      "flag": "FLAG{LAB8-64-39-39}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 1, 1, 3, 3, 3, 3, 3, 3, 2, 2,"
+    },
+    {
+      "lab": 8,
+      "kind": "gdb",
+      "flag": "FLAG{LAB8-50-60-80-01-10}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 1, 1, 3, 3, 3, 3, 3, 3, 2, 2,"
+    },
+    {
+      "lab": 9,
+      "kind": "location",
+      "flag": "FLAG{LAB9-36-24}",
+      "trace": "0, 0, 0, 0, 0, 1, 1, 0, 1,"
+    },
+    {
+      "lab": 10,
+      "kind": "printed",
+      "flag": "FLAG{LAB10-18ecc082}",
+      "trace": "0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 3, 3, 3, 2, 2, 1,"
+    }
+  ],
+  "principles": [
+    {
+      "lab": 1,
+      "id": "A2",
+      "where": "In the $50 trace, Alice's deposit reads balance in one critical section (transitions 6-7, reads 0) and writes it back in another (11-12, writes 100). Bob's whole read (9-10, reads 0) falls between them, and his write (15-16) then stores 0+50 = 50, overwriting Alice's deposit. In the $100 trace the roles are swapped: Bob reads at 6-7, Alice reads at 9-10, Bob writes 50 at 11-12, and Alice writes 100 at 14-15. The read-modify-write is split across two critical sections, so the invariant 'balance = sum of finished deposits' is broken between them.",
+      "how": "deposit() now takes account_lock once and does the read, the addition and the write inside that single critical section, so no other deposit can interleave."
+    },
+    {
+      "lab": 2,
+      "id": "A3",
+      "where": "The invariant 'balance[0]+balance[1]+balance[2] == 300' spans three variables with three different guards, but the auditor holds only one guard at a time. In the 310 trace, the auditor reads account 0 (transitions 9-10, sees 100) and account 1 (11-12, sees 100). Then teller 1 moves $30 from account 0 to 2 (13-18), and teller 2 moves $20 from account 2 to 1 (19-24). The auditor finally reads account 2 (25-26, sees 110). Its snapshot mixes states from before and after both transfers: 100+100+110 = 310. In the 280 trace, teller 2's transfer (13-18) falls between the reads of accounts 1 and 2. In the 330 trace, teller 1's transfer (11-16) falls after the read of account 0 (9-10) and before the reads of accounts 1 and 2 (17-20), so its $30 is counted in both account 0 and account 2.",
+      "how": "The auditor now acquires all three account locks at once, in index order (the same global order the tellers use, so no deadlock), reads every balance, and only then releases them."
+    },
+    {
+      "lab": 3,
+      "id": "B1",
+      "where": "Main creates the scheduler (transition 3) before loading the config. The scheduler starts (4) and wins the race for cfg_lock (5), then dereferences cfg, which is still NULL, at line 35, and crashes. Main had not yet reached its own lock at line 47. The mutex only guarantees that the two critical sections do not overlap. It does not guarantee that main's load comes first.",
+      "how": "A semaphore initialized to 0 is posted by main after the config is loaded and waited on by the scheduler before it reads cfg, so the load happens before the read while the scheduler is still created early."
+    },
+    {
+      "lab": 4,
+      "id": "E1",
+      "where": "The loader runs first: it locks m (transition 6) and signals ready_cv (7) while nobody waits, which McMini marks as a lost wakeup, then unlocks (8). Main only then locks m (9) and calls pthread_cond_wait (10), waiting for a signal that has already happened. It sleeps forever at line 36. Main waits for a signal instead of for a predicate on shared state.",
+      "how": "The loader sets a predicate ready=1 under m before signaling, and main waits in 'while (!ready) pthread_cond_wait(...)', so main does not sleep at all if the loader already finished."
+    },
+    {
+      "lab": 5,
+      "id": "C1",
+      "where": "The doorman is initialized to N=3 (transition 5), so it never limits anything. All three philosophers pass sem_wait (10-11, 14-15, 18-19) and each locks its left fork (12, 16, 20). Then each blocks on its right fork (line 28), which is its neighbor's left fork. That is a cycle, and main blocks in pthread_join (line 45). The semaphore's value 3 does not count a real resource: 3 is not the number of philosophers who can safely sit at once.",
+      "how": "The doorman now starts at N-1 = 2: with at most 2 philosophers seated and 3 forks, by pigeonhole some seated philosopher can always get both forks, eat and leave, so a cycle of 3 is impossible. 2 is the largest safe value, since with 3 seated all can hold their left fork."
+    },
+    {
+      "lab": 6,
+      "id": "C2",
+      "where": "Default trace (2 items): the consumer takes the mutex (transition 23) and then waits on full_slots (24) while holding it. The buffer is empty, and the producer, which needs the mutex to add an item, is blocked on sem_wait(&mutex) (22, line 27). Trace with 3 items: the producer fills both slots, takes the mutex for the third put (20-21), and then waits on empty_slots while holding it (22, line 28). The consumer, which would free a slot, is blocked on the mutex (24, line 36). In both, a counting semaphore is waited on while the mutex is held.",
+      "how": "put() and get() now wait on empty_slots / full_slots before taking the mutex, so no thread ever waits for a slot while holding the mutex that the other thread needs to make one."
+    },
+    {
+      "lab": 7,
+      "id": "D3",
+      "where": "Main locks state_lock in shutdown_service (transition 4), sets STOPPING, and then calls pthread_join on the worker (line 40) while still holding the lock. The worker starts (5) and blocks on state_lock (line 26), which it needs before it can see STOPPING and exit. Main waits for the worker, and the worker waits for main's lock: a wait-for cycle in which one edge is a join.",
+      "how": "shutdown_service now releases state_lock after setting STOPPING and before pthread_join, so main never blocks on the worker while holding a lock the worker needs."
+    },
+    {
+      "lab": 8,
+      "id": "D2",
+      "where": "The lock order depends on balances, which other tellers change. P starts (transition 8) and decides with balances 50,40,100 that account 0 is richer, so first=0, second=1, and it locks account 0 (9, mut:1). R then transfers $20 from account 2 to account 1 (10-15), giving balances 50,60,80. Q starts (16) and decides that account 1 is now richer, so first=1, second=0, and it locks account 1 (17, mut:2). P blocks on account 1 and Q blocks on account 0 (both at line 39): a cycle, because P and Q used two different orders for the same pair of locks.",
+      "how": "transfer() now always locks the lower-indexed account first, an order based on an unchanging property, so every teller acquires any pair of locks in the same global order."
+    },
+    {
+      "lab": 9,
+      "id": "E2",
+      "where": "Main locks m (transition 5) and checks done, which is 0, at line 35. Before main sleeps, the worker starts (6), writes done=1 without holding m, and signals (7) while nobody waits, so the signal is lost (line 24). Main then executes pthread_cond_wait (8, line 36) based on its stale check and sleeps forever. The predicate variable was changed, and the signal sent, without holding the condition variable's mutex.",
+      "how": "The worker now sets done=1 and signals while holding m, so the write cannot fall between main's check of done and its wait."
+    },
+    {
+      "lab": 10,
+      "id": "E3",
+      "where": "Consumer 1 (thread 1) locks m, finds items==0, and waits (transitions 9-10). Producer 1 (thread 3) adds an item and signals (13-15), waking consumer 1. Before consumer 1 reacquires m, consumer 2 (thread 2) locks m at transition 16, finds items==1, takes the item (items-- to 0), and unlocks at transition 17. Thread 2 took the item between transitions 16 and 17. Consumer 1 then reacquires m (18). Because it waited under 'if', it does not re-check: it decrements items to -1, and the check at line 36 fails.",
+      "how": "The consumer now waits in 'while (items == 0)', so after waking it re-checks the predicate and goes back to sleep if another thread took the item first."
+    }
+  ],
+  "fixes": [
+    {
+      "lab": 1,
+      "source": "fixes/lab01-split-personality.c"
+    },
+    {
+      "lab": 2,
+      "source": "fixes/lab02-auditor.c"
+    },
+    {
+      "lab": 3,
+      "source": "fixes/lab03-not-a-clock.c"
+    },
+    {
+      "lab": 4,
+      "source": "fixes/lab04-did-you-hear-that.c"
+    },
+    {
+      "lab": 5,
+      "source": "fixes/lab05-doorman.c"
+    },
+    {
+      "lab": 6,
+      "source": "fixes/lab06-full-house.c"
+    },
+    {
+      "lab": 7,
+      "source": "fixes/lab07-last-one-out.c"
+    },
+    {
+      "lab": 8,
+      "source": "fixes/lab08-bank-run.c"
+    },
+    {
+      "lab": 9,
+      "source": "fixes/lab09-just-one-int.c"
+    },
+    {
+      "lab": 10,
+      "source": "fixes/lab10-wake-me-up.c"
+    }
+  ]
+}
